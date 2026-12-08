@@ -17,7 +17,7 @@ from pathlib import Path
 # --------------------------------------------------------------------------- #
 APP_NAME = "QuantInvest Pro"
 TAGLINE = "Optimisation de portefeuille et analyse des risques"
-VERSION = "1.0.0"
+VERSION = "3.0.0"
 INSTITUTION = "EMSI — Finance quantitative avancée"
 
 # --------------------------------------------------------------------------- #
@@ -164,25 +164,25 @@ class AppParams:
 # Palette (dupliquée dans style.css sous forme de variables CSS)
 # --------------------------------------------------------------------------- #
 COLORS = {
-    "bg0": "#07071A",
-    "bg1": "#0F1030",
-    "card": "rgba(255,255,255,0.04)",
-    "border": "rgba(167,139,250,0.18)",
-    "text": "#E6E6F5",
-    "muted": "#8E8FB5",
-    "grid": "rgba(142,143,181,0.12)",
-    "violet": "#8B5CF6",
-    "violet2": "#A855F7",
-    "blue": "#3B82F6",
-    "cyan": "#22D3EE",
-    "pink": "#EC4899",
-    "amber": "#F59E0B",
-    "up": "#22C55E",
-    "down": "#F43F5E",
+    "bg0": "#0A0D13",
+    "bg1": "#151A24",
+    "card": "rgba(255,255,255,0.03)",
+    "border": "rgba(255,255,255,0.08)",
+    "text": "#E6E9EF",
+    "muted": "#7D8699",
+    "grid": "rgba(125,134,153,0.14)",
+    "violet": "#6E76F7",
+    "violet2": "#7C83FF",
+    "blue": "#4C8DFF",
+    "cyan": "#2EC5D3",
+    "pink": "#E86FB0",
+    "amber": "#F2B544",
+    "up": "#26A69A",
+    "down": "#EF5350",
 }
-# Ordre des séries : portefeuille optimal, benchmark, équipondéré, puis actifs
+# Ordre des séries : accent, puis couleurs bien distinctes et lisibles sur fond sombre
 SERIES_COLORS = [
-    "#A855F7", "#22D3EE", "#F59E0B", "#3B82F6",
-    "#EC4899", "#22C55E", "#818CF8", "#F97316",
-    "#14B8A6", "#E879F9", "#60A5FA", "#FACC15",
+    "#7C83FF", "#2EC5D3", "#F2B544", "#4C8DFF",
+    "#E86FB0", "#26A69A", "#B39DFF", "#F28C38",
+    "#5ED3A5", "#E879F9", "#93C5FD", "#FACC15",
 ]

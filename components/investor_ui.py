@@ -1,0 +1,264 @@
+"""
+Briques d'interface du parcours investisseur : assistant, barre de progression,
+formats français, données en cache.
+"""
+from __future__ import annotations
+
+from datetime import date
+
+import pandas as pd
+import streamlit as st
+
+from components.theme import html
+
+# --------------------------------------------------------------------------- #
+# Formats (français : espace pour les milliers, virgule décimale)
+# --------------------------------------------------------------------------- #
+def money(x: float, ccy: str, d: int = 0) -> str:
+    s = f"{x:,.{d}f}".replace(",", " ").replace(".", ",")
+    return f"{s.replace('-', '−')}\u00a0{ccy}"
+
+
+def pct(x: float, d: int = 1, signed: bool = False) -> str:
+    s = f"{x * 100:{'+' if signed else ''}.{d}f}".replace(".", ",").replace("-", "−")
+    return f"{s} %"
+
+
+# --------------------------------------------------------------------------- #
+# Assistant et aides
+# --------------------------------------------------------------------------- #
+def assistant(*messages: str, alerts: list[str] | None = None, tips: list[str] | None = None) -> None:
+    """Bulle de l'assistant : explications, conseils et alertes de l'étape."""
+    with st.chat_message("assistant", avatar="🧭"):
+        for m in messages:
+            st.markdown(m)
+        for a in alerts or []:
+            st.warning(a, icon="⚠️")
+        for t in tips or []:
+            st.info(t, icon="💡")
+
+
+def why(body: str, title: str | None = None) -> None:
+    with st.expander(title or "❓ Pourquoi cette proposition ?"):
+        st.markdown(body)
+
+
+def progress(step: int, labels: list[str]) -> None:
+    n = len(labels)
+    st.progress((step + 1) / n, text=f"Étape {step + 1} sur {n} · {labels[step]}")
+    chips = "".join(
+        f'<span class="qi-step {"done" if i < step else "cur" if i == step else ""}">{i + 1}. {lab}</span>'
+        for i, lab in enumerate(labels))
+    html(f'<div class="qi-steps">{chips}</div>')
+
+
+def words(*terms: str) -> None:
+    """Glossaire intégré : chaque mot difficile de l'écran s'ouvre en un clic, sans quitter la page."""
+    from core.investor.glossary import define
+    cols = st.columns(len(terms) + 1)
+    cols[0].caption("📖 Mots de cet écran :")
+    for col, t in zip(cols[1:], terms):
+        with col.popover(t, width="stretch"):
+            st.markdown(f"**{t}** — {define(t)}")
+
+
+def demo_banner() -> None:
+    if st.session_state.get("demo"):
+        st.warning("**Mode démo — données fictives.** Les cours sont inventés pour tester l'application : "
+                   "aucun résultat ne reflète un vrai marché.", icon="🧪")
+
+
+def data_banner(d: dict | None) -> None:
+    """Qualité des données, toujours au même endroit : statut simple, date de mise à jour, période observée."""
+    from core.investor.insights import data_status
+    if d is None:
+        st.error("Données indisponibles : les résultats ne peuvent pas être calculés pour le moment.", icon="📡")
+        return
+    q = data_status(d["sources"], d["prix"].index[0], d["prix"].index[-1])
+    extra = []
+    if q["kind"] == "old" and q["label"].startswith("Données anciennes"):
+        extra.append(f"dernier cours il y a {q['age']} jours")
+    if d.get("exclus"):
+        extra.append(f"indisponibles : {', '.join(d['exclus'])}")
+    if "MONE.MA" in d["prix"]:
+        extra.append("placement monétaire MAD simulé")
+    html(f'<div class="qi-dq"><span class="qi-pill {q["kind"]}">{q["label"]}</span>'
+         f'Mise à jour : <b>{q["last"]:%d/%m/%Y}</b> · Période observée : <b>{q["first"]:%m/%Y} – {q["last"]:%m/%Y}</b> '
+         f'({q["years"]:.0f} ans)' + (" · " + " · ".join(extra) if extra else "") + "</div>")
+
+
+def takeaway(text: str) -> None:
+    """Fiche « À retenir » : une phrase claire pour interpréter les chiffres."""
+    import html as h
+    html(f'<div class="qi-takeaway"><b class="k">📌 À retenir —</b> {h.escape(text)}</div>')
+
+
+def card(title: str, body: str, accent: str = "") -> None:
+    html(f'<div class="qi-icard {accent}"><div class="qi-icard-t">{title}</div><div>{body}</div></div>')
+
+
+def disclaimer() -> None:
+    st.caption("⚖️ Outil pédagogique d'aide à la décision : ce n'est pas un conseil en investissement agréé. "
+                 "Aucun ordre réel n'est passé. Les performances passées ne préjugent pas des performances futures.")
+
+
+# --------------------------------------------------------------------------- #
+# Données (Yahoo Finance, en cache)
+# --------------------------------------------------------------------------- #
+START = date(2015, 1, 1)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def market_prices(market_code: str, currency: str, nonce: int = 0) -> dict:
+    """Prix des actifs du marché convertis dans la devise choisie.
+
+    Renvoie {'prix': DataFrame converti, 'natifs': DataFrame, 'taux': {devise: cours vers la devise},
+    'sources': {ticker: 'live'/'cache'/...}, 'exclus': [...], 'messages': [...]}.
+    """
+    from core.data_loader import load_prices
+    from core.investor.data import fx_rate, money_market, to_currency
+    from core.investor.markets import MARKETS, fx_needed, fx_tickers
+
+    m = MARKETS[market_code]
+    fx_map = fx_needed(m, currency)
+    fxt = fx_tickers(fx_map)
+    md = load_prices(m.tickers + fxt, START, date.today())
+    raw = md.prices.copy()
+    raw.index = pd.to_datetime(raw.index)
+    rates = {}
+    for ccy, legs in fx_map.items():
+        if any(tk not in raw or raw[tk].dropna().empty for tk, _ in legs):
+            raise RuntimeError(f"Cours de change indisponible : conversion {ccy} → {currency} impossible.")
+        rates[ccy] = fx_rate(legs, raw)
+    # Actif retenu : au moins 8 ans d'historique et aucune variation quotidienne absurde (> 40 %)
+    assets, excluded = [], []
+    for t in m.tickers:
+        s = raw[t].dropna() if t in raw else pd.Series(dtype=float)
+        ok = len(s) > 252 * 8 and s.pct_change().abs().max() < 0.40
+        (assets if ok else excluded).append(t)
+    natifs = raw[assets].ffill(limit=3).dropna(how="any")
+    conv = to_currency(natifs, {a.ticker: a.devise for a in m.assets}, rates, currency)
+    for a in m.assets:  # placement monétaire calculé (taux sans risque du marché)
+        if a.synthetique:
+            conv.insert(0, a.ticker, money_market(conv.index, m.taux_sans_risque))
+            natifs.insert(0, a.ticker, conv[a.ticker])
+    return {"prix": conv, "natifs": natifs.loc[conv.index], "taux": rates, "devise": currency,
+            "sources": {t: md.source.get(t) for t in m.tickers + fxt}, "exclus": excluded,
+            "messages": list(md.messages)}
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def pe_ratios(tickers: tuple[str, ...]) -> dict[str, float | None]:
+    from core.fundamentals import get_profile
+    out = {}
+    for t in tickers:
+        try:
+            out[t] = get_profile(t).get("trailingPE")
+        except Exception:
+            out[t] = None
+    return out
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def news(query: str, n: int = 8) -> list[dict]:
+    """Actualités Yahoo Finance (recherche yfinance). Liste vide si indisponible."""
+    import yfinance as yf
+    try:
+        items = yf.Search(query, news_count=n).news or []
+    except Exception:
+        return []
+    out = []
+    for it in items:
+        ts = it.get("providerPublishTime")
+        out.append({"titre": it.get("title", ""), "editeur": it.get("publisher", ""), "lien": it.get("link", ""),
+                    "date": pd.Timestamp(ts, unit="s") if ts else None, "tickers": it.get("relatedTickers", [])})
+    return out
+
+
+def show_news(items: list[dict], empty_link: str = "https://finance.yahoo.com/news/") -> None:
+    if not items:
+        st.info(f"Actualités indisponibles pour le moment (connexion à Yahoo Finance impossible). "
+                  f"Consultez-les directement : {empty_link}")
+        return
+    for it in items:
+        d = it["date"].strftime("%d/%m/%Y %H:%M") if it["date"] is not None else ""
+        tk = " · ".join(it["tickers"][:5])
+        html(f'<div class="qi-news"><a href="{it["lien"]}" target="_blank" rel="noopener">{it["titre"]}</a>'
+             f'<div class="qi-news-meta">{it["editeur"]} · {d}{" · " + tk if tk else ""}</div></div>')
+
+
+# --------------------------------------------------------------------------- #
+# Mise en page commune (en-tête, tuiles, chargement des marchés)
+# --------------------------------------------------------------------------- #
+JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
+        "novembre", "décembre"]
+
+
+def today_fr(d: date | None = None) -> str:
+    d = d or date.today()
+    return f"{JOURS[d.weekday()].capitalize()} {d.day} {MOIS[d.month - 1]} {d.year}"
+
+
+def page_header(title: str, subtitle: str = "", kicker: str = "") -> None:
+    """En-tête identique sur toutes les pages : surtitre, titre, sous-titre."""
+    import html as h
+    html(f'<div class="qi-head">{f"<div class=qi-head-k>{h.escape(kicker)}</div>" if kicker else ""}'
+         f'<h1 class="qi-head-t">{h.escape(title)}</h1>'
+         f'{f"<div class=qi-head-s>{h.escape(subtitle)}</div>" if subtitle else ""}</div>')
+
+
+def section(title: str, caption: str = "") -> None:
+    import html as h
+    html(f'<div class="qi-sec"><span class="qi-sec-t">{h.escape(title)}</span>'
+         f'{f"<span class=qi-sec-c>{h.escape(caption)}</span>" if caption else ""}</div>')
+
+
+def delta_html(x: float, d: int = 1) -> str:
+    if x != x:  # NaN
+        return '<span class="qi-flat">—</span>'
+    cls = "qi-up" if x > 0 else "qi-down" if x < 0 else "qi-flat"
+    arrow = "▲" if x > 0 else "▼" if x < 0 else "■"
+    return f'<span class="{cls}">{arrow} {pct(abs(x), d)}</span>'
+
+
+def tile(label: str, value: str, delta: float | None = None, sub: str = "") -> None:
+    """Tuile chiffrée compacte (chiffres tabulaires, variation colorée)."""
+    import html as h
+    html(f'<div class="qi-tile"><div class="qi-tile-l">{h.escape(label)}</div>'
+         f'<div class="qi-tile-v">{h.escape(value)}</div>'
+         f'<div class="qi-tile-d">{delta_html(delta) if delta is not None else ""}'
+         f'{f" <span class=qi-tile-s>{h.escape(sub)}</span>" if sub else ""}</div></div>')
+
+
+@st.cache_data(show_spinner=False)
+def demo_market(market_code: str, currency: str) -> dict:
+    from core.investor.demo import demo_prices
+    return demo_prices(market_code, currency)
+
+
+def load_market(market_code: str, currency: str) -> dict | None:
+    """Cours du marché (fictifs en mode démo). Affiche un état explicite en cas d'échec."""
+    if st.session_state.get("demo"):
+        return demo_market(market_code, currency)
+    try:
+        with st.spinner("Chargement des cours Yahoo Finance…"):
+            return market_prices(market_code, currency, st.session_state.get("inv_nonce", 0))
+    except Exception as exc:
+        st.error(f"Les cours n'ont pas pu être chargés ({exc}). Vérifiez votre connexion puis réessayez, "
+                 "ou utilisez le mode démo.", icon="📡")
+        if st.button("↻ Réessayer", key=f"retry_{market_code}_{currency}"):
+            st.session_state["inv_nonce"] = st.session_state.get("inv_nonce", 0) + 1
+            market_prices.clear()
+            st.rerun()
+        return None
+
+
+def action_item(level: str, title: str, text: str) -> None:
+    """Ligne de la liste « À faire » : niveau urgent / conseil / info."""
+    import html as h
+    icon = {"urgent": "●", "conseil": "◆", "info": "○"}[level]
+    lab = {"urgent": "Urgent", "conseil": "Conseillé", "info": "À savoir"}[level]
+    html(f'<div class="qi-act {level}"><span class="qi-act-i">{icon}</span><div><div class="qi-act-t">'
+         f'<span class="qi-act-b">{lab}</span>{h.escape(title)}</div><div class="qi-act-x">{h.escape(text)}</div>'
+         '</div></div>')

@@ -22,15 +22,15 @@ LOGO_SVG = """
 <svg class="qi-brand-logo" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="qiA" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#EC4899"/><stop offset="1" stop-color="#A855F7"/>
+      <stop offset="0" stop-color="#9AA0FF"/><stop offset="1" stop-color="#7C83FF"/>
     </linearGradient>
     <linearGradient id="qiB" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#3B82F6"/>
+      <stop offset="0" stop-color="#636BF2"/><stop offset="1" stop-color="#3D45C9"/>
     </linearGradient>
   </defs>
   <polygon points="32,4 56,18 32,32 8,18" fill="url(#qiA)"/>
   <polygon points="8,18 32,32 32,60 8,46" fill="url(#qiB)"/>
-  <polygon points="56,18 56,46 32,60 32,32" fill="#22D3EE" opacity="0.85"/>
+  <polygon points="56,18 56,46 32,60 32,32" fill="#2EC5D3" opacity="0.8"/>
   <polyline points="14,42 22,36 29,40 38,28 50,22" fill="none" stroke="#fff"
             stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
 </svg>
@@ -65,7 +65,7 @@ def register_plotly_template() -> None:
         tickfont=dict(color=COLORS["muted"], size=11),
         title=dict(font=dict(color=COLORS["muted"], size=12)),
         showspikes=True,
-        spikecolor=COLORS["violet2"],
+        spikecolor=COLORS["muted"],
         spikethickness=1,
         spikedash="dot",
     )
@@ -80,8 +80,8 @@ def register_plotly_template() -> None:
             yaxis=axis,
             margin=dict(l=10, r=10, t=40, b=10),
             hoverlabel=dict(
-                bgcolor="#161743",
-                bordercolor=COLORS["violet"],
+                bgcolor="#1B2130",
+                bordercolor="rgba(255,255,255,0.14)",
                 font=dict(family="Inter, sans-serif", color="#fff", size=12),
             ),
             legend=dict(
@@ -90,10 +90,10 @@ def register_plotly_template() -> None:
                 orientation="h",
                 yanchor="bottom", y=1.02, xanchor="right", x=1,
             ),
-            title=dict(font=dict(family="Space Grotesk, sans-serif", size=15, color=COLORS["text"])),
+            title=dict(font=dict(family="Inter, sans-serif", size=14, color=COLORS["text"])),
             colorscale=dict(
-                sequential=[[0, "#0F1030"], [0.5, "#7C3AED"], [1, "#22D3EE"]],
-                diverging=[[0, "#F43F5E"], [0.5, "#161743"], [1, "#8B5CF6"]],
+                sequential=[[0, "#151A24"], [0.5, "#636BF2"], [1, "#2EC5D3"]],
+                diverging=[[0, "#EF5350"], [0.5, "#151A24"], [1, "#26A69A"]],
             ),
         )
     )
