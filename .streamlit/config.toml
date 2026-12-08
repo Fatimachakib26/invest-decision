@@ -1,11 +1,19 @@
 # Thème de base : le design final est appliqué par assets/style.css
 [theme]
 base = "dark"
-primaryColor = "#8B5CF6"
-backgroundColor = "#07071A"
-secondaryBackgroundColor = "#0F1030"
-textColor = "#E6E6F5"
+primaryColor = "#7C83FF"
+backgroundColor = "#0A0D13"
+secondaryBackgroundColor = "#151A24"
+textColor = "#E6E9EF"
 font = "sans serif"
+borderColor = "#232A38"
+baseRadius = "10px"
+showWidgetBorder = true
+redColor = "#EF5350"
+greenColor = "#26A69A"
+blueColor = "#5B8DEF"
+orangeColor = "#F2B544"
+violetColor = "#7C83FF"
 
 [client]
 toolbarMode = "minimal"

@@ -1,52 +1,36 @@
-"""Navigation latérale fixe (logo, liens vers les 6 pages, pied de page)."""
+"""Navigation latérale : sections, compte, mode des données, déconnexion."""
 from __future__ import annotations
+
+import html as h
 
 import streamlit as st
 
 from components.theme import LOGO_SVG, html
 from config import APP_NAME, INSTITUTION, VERSION
 
-SHORT_LABELS = {
-    "Optimisation Markowitz": "Optimisation",
-    "Analyse du risque": "Risque",
-    "Test rétrospectif": "Test rétrospectif",
-    "Analyse des actifs": "Actifs",
-    "Sources et méthodologie": "Sources",
-}
+
+def logout() -> None:
+    for k in ("authenticated", "user", "user_name", "inv", "demo", "_saved_draft", "home_mode"):
+        st.session_state.pop(k, None)
 
 
-def render_sidebar(pages: list) -> None:
-    """Affiche la sidebar personnalisée.
-
-    Les liens utilisent st.page_link : la navigation reste interne à Streamlit
-    (pas de rechargement complet), donc l'état de session est conservé.
-    """
+def render_sidebar(sections: dict) -> None:
+    """Les liens utilisent st.page_link : navigation interne, l'état de session est conservé."""
     with st.sidebar:
-        html(f"""
-            <div class="qi-brand">
-              {LOGO_SVG}
-              <div>
-                <div class="qi-brand-name">{APP_NAME}</div>
-                <div class="qi-brand-tag">Analyse de portefeuille</div>
-              </div>
-            </div>
-            """)
-        groups = {"Analyse": ["Tableau de bord", "Portefeuilles", "Comparateur", "Indicateurs"],
-                  "Méthode": ["Optimisation Markowitz", "Analyse du risque", "Test rétrospectif"],
-                  "Données": ["Analyse des actifs", "Sources et méthodologie", "Paramètres"]}
-        by_title = {pg.title: pg for pg in pages}
-        for g, titles in groups.items():
-            st.markdown(f'<div class="qi-nav-label">{g}</div>', unsafe_allow_html=True)
-            for t in titles:
-                if t in by_title:
-                    st.page_link(by_title[t], label=SHORT_LABELS.get(t, t), icon=by_title[t].icon)
-
-        params = st.session_state.get("params")
-        n_assets = len(params.tickers) if params else 0
-        html(f"""
-            <div class="qi-side-foot">
-              <b>{n_assets}</b> actifs sélectionnés<br>
-              Référence : <b>{params.benchmark if params else "—"}</b><br>
-              <span style="opacity:.8">{INSTITUTION}<br>v{VERSION}</span>
-            </div>
-            """)
+        html(f"""<div class="qi-brand">{LOGO_SVG}<div><div class="qi-brand-name">{APP_NAME}</div>
+             <div class="qi-brand-tag">Aide à la décision d'investissement</div></div></div>""")
+        name = st.session_state.get("user_name", "") or "Invité"
+        demo = st.session_state.get("demo")
+        account = "Compte" if st.session_state.get("user") else "Sans compte"
+        html(f'<div class="qi-user"><div class="qi-avatar">{h.escape(name[:1].upper())}</div><div>'
+             f'<div class="qi-user-n">{h.escape(name.split(" (")[0])}</div>'
+             f'<div class="qi-user-m">{account} · '
+             f'{"<span class=qi-mode-demo>Données fictives</span>" if demo else "<span class=qi-mode-live>Cours réels</span>"}'
+             '</div></div></div>')
+        for title, pages in sections.items():
+            html(f'<div class="qi-nav-label">{h.escape(title)}</div>')
+            for pg in pages:
+                st.page_link(pg, label=pg.title, icon=pg.icon)
+        st.button("Se déconnecter", on_click=logout, icon=":material/logout:", width="stretch",
+                  type="tertiary")
+        html(f'<div class="qi-side-foot">{INSTITUTION} · v{VERSION}<br>Outil pédagogique — aucun ordre réel.</div>')

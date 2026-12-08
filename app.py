@@ -6,16 +6,15 @@ Lancement :  streamlit run app.py
 Rôle de ce fichier :
   1. configurer la page et appliquer le thème (CSS + template Plotly) ;
   2. initialiser l'état de session (paramètres utilisateur, statut des données) ;
-  3. déclarer les 6 pages avec st.navigation (menu natif masqué) et afficher
-     la sidebar personnalisée ;
-  4. charger les données de marché (cache + statut) ;
+  3. page de connexion tant que l'investisseur n'est pas connecté ;
+  4. déclarer les pages de l'espace investisseur avec st.navigation
+     (menu natif masqué) et afficher la sidebar personnalisée ;
   5. exécuter la page sélectionnée.
 """
 from __future__ import annotations
 
 import streamlit as st
 
-from components.data_service import load_market_data
 from components.sidebar import render_sidebar
 from components.theme import apply_theme
 from config import APP_NAME, LOGO_PATH, AppParams
@@ -24,7 +23,7 @@ st.set_page_config(
     page_title=f"{APP_NAME} · Optimisation de portefeuille",
     page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "💠",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 apply_theme()
 
@@ -37,21 +36,43 @@ def init_state() -> None:
 
 init_state()
 
-PAGES = [
-    st.Page("views/dashboard.py", title="Tableau de bord", icon=":material/space_dashboard:", default=True),
-    st.Page("views/portfolios.py", title="Portefeuilles", icon=":material/folder_special:"),
-    st.Page("views/comparator.py", title="Comparateur", icon=":material/compare_arrows:"),
-    st.Page("views/indicators.py", title="Indicateurs", icon=":material/functions:"),
-    st.Page("views/optimization.py", title="Optimisation Markowitz", icon=":material/hub:"),
-    st.Page("views/risk_analysis.py", title="Analyse du risque", icon=":material/shield:"),
-    st.Page("views/backtesting.py", title="Test rétrospectif", icon=":material/history:"),
-    st.Page("views/asset_analysis.py", title="Analyse des actifs", icon=":material/candlestick_chart:"),
-    st.Page("views/sources.py", title="Sources et méthodologie", icon=":material/menu_book:"),
-    st.Page("views/settings.py", title="Paramètres", icon=":material/tune:"),
-]
+# 1. Pas encore connecté : seule la page d'accueil (connexion) est accessible
+if not st.session_state.get("authenticated"):
+    # Les adresses des pages connectées (ex. après un rechargement, qui ferme la session) mènent à l'accueil
+    # au lieu d'un message « Page not found ».
+    private = ["dashboard", "journey", "follow", "markets_page", "news_page", "example", "glossary", "method"]
+    st.navigation([st.Page("views/investor/login.py", title="Accueil", icon=":material/login:", default=True),
+                   *[st.Page("views/investor/login.py", title="Accueil", url_path=u) for u in private],
+                   st.Page("views/investor/presentation.py", title="Présentation du projet",
+                           icon=":material/slideshow:")],
+                  position="hidden").run()
+    st.stop()
 
-current = st.navigation(PAGES, position="hidden")
-render_sidebar(PAGES)
-# Données chargées une fois par exécution (cache mémoire) et partagées par les pages
-st.session_state["market"] = load_market_data(st.session_state["params"])
+# 2. Espace investisseur uniquement (parcours guidé, suivi, actualités, glossaire)
+SECTIONS = {
+    "Vue d'ensemble": [
+        st.Page("views/investor/dashboard.py", title="Tableau de bord", icon=":material/space_dashboard:",
+                default=True),
+    ],
+    "Investir": [
+        st.Page("views/investor/journey.py", title="Mon parcours", icon=":material/explore:"),
+        st.Page("views/investor/follow.py", title="Mon suivi", icon=":material/monitoring:"),
+    ],
+    "Marchés": [
+        st.Page("views/investor/markets_page.py", title="Marchés", icon=":material/candlestick_chart:"),
+        st.Page("views/investor/news_page.py", title="Actualités", icon=":material/newspaper:"),
+    ],
+    "Apprendre": [
+        st.Page("views/investor/example.py", title="Démo guidée", icon=":material/visibility:"),
+        st.Page("views/investor/glossary.py", title="Glossaire", icon=":material/menu_book:"),
+        st.Page("views/investor/method.py", title="Nos calculs", icon=":material/calculate:"),
+        st.Page("views/investor/presentation.py", title="Présentation", icon=":material/slideshow:"),
+    ],
+}
+INVEST = [pg for pages in SECTIONS.values() for pg in pages]
+
+current = st.navigation(INVEST, position="hidden")
+if st.session_state.pop("landing", None) == "journey" and current.url_path != "journey":
+    st.switch_page("views/investor/journey.py")
+render_sidebar(SECTIONS)
 current.run()

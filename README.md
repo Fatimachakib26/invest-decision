@@ -42,7 +42,63 @@ python -m pytest -q tests
 
 ---
 
-## Pages de l'application
+## Espace investisseur (version 2)
+L'application s'ouvre sur une **page de connexion** (création de compte, connexion, ou essai sans compte).
+L'investisseur suit ensuite un **parcours guidé**, une étape par écran, avec une barre de progression,
+un **assistant** (bulles d'explication, conseils, alertes) et un bouton « Pourquoi cette proposition ? ».
+
+| Étape | Contenu | Méthode |
+|---|---|---|
+| 1. Marché | Mode **Maroc** (MAD, taux Bank Al-Maghrib 2,25 %, inflation 0,7 %) ou **international** (USD, EUR ou MAD) ; frais, risques, hypothèses modifiables. Pour chaque actif : marché de cotation, devise, source et date des données, frais d'entrée estimés, **statut d'accès** (« Simulation — accès non confirmé », « À vérifier », « Modèle ») | `core/investor/markets.py` |
+| 2. Profil | 9 questions → score → **Conservateur**, **Modéré** ou **Agressif** ; règles de prudence ; présenté comme une **estimation** : réponses qui poussent vers la prudence ou le risque, limites du questionnaire, correction possible d'une réponse | `core/investor/profile.py` |
+| 3. Montants | Montant initial, versement mensuel, horizon ; **alertes de cohérence** (épargne de précaution < 3 mois de dépenses, perte acceptée inférieure aux baisses possibles du profil, part du patrimoine, horizon) avec retour au questionnaire | `profile.coherence_alerts` |
+| 4. Actions | Période et données affichées ; **sous-notes** par critère (moyenne d'une note **relative** et d'une note **absolue** sur barème fixe) et leurs raisons **avant** la note totale ; donnée manquante (ex. PER) **signalée et non notée**, jamais remplacée par une note neutre ; « aide à la comparaison, pas un signal d'achat » | `core/investor/selection.py` |
+| 5. Stratégies | **Sécurité**, **Rendement**, **Simplicité** ; **tests historiques décalés** (≈ 13 périodes de 2 ans, décalées de 6 mois, poids estimés sur les 4 années précédentes puis figés, frais d'achat, de change et annuels déduits) ; % de périodes en tête, rendement médian, cas défavorable (10 %), pire période ; une stratégie n'est dite « dominante » que si elle est en tête ≥ 60 % du temps avec le meilleur Sharpe médian et un cas défavorable au moins aussi bon — sinon **plusieurs options** | `core/investor/strategies.py` |
+| 6. Résultats | Répartition, **nombre entier de parts**, statut d'accès des placements ; montants **versés**, **frais payés**, valeur médiane et **pouvoir d'achat actuel** séparés ; **deux projections côte à côte** (loi normale et **rééchantillonnage par blocs** de l'historique réel, avec leurs limites) ; **effet USD/MAD ou EUR/MAD** (±10 % et variations observées) ; scénarios sur 12 mois | `core/investor/projection.py` |
+| 7. Risques | Mauvais mois (VaR 95 %), pire mois, pire baisse, crises, comparés à la **perte que l'investisseur a dit accepter** ; question « resteriez-vous investi ? » et propositions pour réduire le risque | `core/investor/projection.py` |
+| 8. Actualités | Économie, Maroc et chaque placement retenu (Yahoo Finance) | `yfinance.Search` |
+| 9. Décision | Résumé (stratégie, montants, risques, frais, hypothèses, suivi), confirmations, **fiche de décision** téléchargeable (HTML imprimable en PDF), enregistrement du plan | `core/investor/decision.py` |
+
+**Prise en main.**
+- **Exemple interactif dès l'accueil** (onglet « Voir un exemple » et page du menu) : Salma, investisseuse fictive ;
+  on change son montant, sa durée et sa perte acceptable et chaque étape (profil, répartition, scénarios, risques,
+  décision) s'explique.
+- **Parcours court, une question par écran** : d'abord les 4 essentielles (montant, durée, besoin de récupérer
+  l'argent, perte acceptable), puis quelques questions rapides. Bouton **« Je ne sais pas »** : explication simple et
+  réponse prudente proposée, que l'utilisateur doit valider lui-même.
+- **Sauvegarde automatique** (compte connecté) : le parcours reprend là où il s'était arrêté.
+- **Glossaire intégré** : les mots difficiles de chaque écran s'ouvrent en un clic (« Mots de cet écran »).
+- **Mode démo** : cours fictifs (graine fixe), sans compte ni Internet, signalé sur chaque écran et sur la fiche.
+
+**Résultats plus clairs.** Plan **en une page** (somme investie, frais, trois scénarios en MAD avec gain ou perte,
+principaux risques) ; comparaison de chaque stratégie avec deux **repères simples** (part égale dans chaque placement,
+placement sans risque), en MAD ; « Pourquoi pour moi ? » pour chaque stratégie (lien avec le profil et hypothèses qui
+influencent le résultat) ; **date de mise à jour** des cours et signalement des cours fictifs, anciens, en copie
+locale ou indisponibles.
+
+**Confiance.** Page **« Nos calculs »** (sources, frais, hypothèses, méthodes, limites) ; projections présentées
+comme des scénarios ; **questionnaire de satisfaction** anonyme en fin de parcours (`data/feedback/`, exclu de Git)
+dont la synthèse montre les écrans jugés difficiles ; **vérification automatique sur GitHub**
+(`.github/workflows/tests.yml` : recherche d'erreurs de code + tests à chaque mise à jour).
+
+**Frais et change cohérents.** Les mêmes frais d'entrée (achat + change × part en devise étrangère) et
+annuels sont appliqués dans les tests des stratégies, les projections, l'allocation et la fiche de décision.
+
+**Mon suivi** : retrouver ses plans, modifier versements et horizon, voir l'écart entre l'allocation choisie
+et l'allocation actuelle (alerte au-delà de 5 points, montants à acheter ou vendre pour rééquilibrer).
+**Actualités** et **Glossaire** sont accessibles depuis le menu. L'interface s'adapte au téléphone et les
+graphiques sont animés (tracé des courbes, barres, anneaux).
+
+**Données et précautions.** Tous les cours sont convertis dans la devise de l'investisseur ; USD → MAD passe par
+le cours croisé EUR/MAD ÷ EUR/USD (la série USDMAD=X de Yahoo contient des pics erronés), avec un filtre des
+pics isolés. Les actions de la Bourse de Casablanca ne sont pas diffusées de façon fiable par Yahoo Finance ;
+le mode Maroc propose donc un **placement monétaire en dirhams** (hypothèse : rendement = taux directeur, sans
+risque de change). Comptes locaux de démonstration (`data/users/`, exclu de Git) ; mots de passe chiffrés par
+PBKDF2-HMAC-SHA256. **Aucun ordre réel n'est passé ; ce n'est pas un conseil en investissement agréé.**
+
+Ces pages d'origine ne sont plus affichées dans le menu de l'investisseur, pour garder une interface simple. Leur code (`views/`, `core/`) et leurs tests sont conservés.
+Les pages d'origine restent disponibles dans le menu « Analyse avancée (Markowitz) ».
+
 | Groupe | Page | Contenu |
 |---|---|---|
 | Analyse | **Tableau de bord** | Verdict hors échantillon (Memmel), tableau des 3 portefeuilles et du SPY, valeur de 100 investis, KPI traçables, frontière, pondérations, corrélations |
@@ -133,9 +189,10 @@ QuantInvest_Pro/
 │   ├── verdict.py         Synthèse en une phrase
 │   └── reporting.py       Exports CSV (format long) et Excel
 ├── components/            Interface : thème, menu, KPI, graphiques, formats français, cache
-├── views/                 Les pages (affichage uniquement)
+├── core/investor/         Parcours investisseur : marchés, profil, stratégies, projection, comptes, fiche
+├── views/                 Les pages (affichage uniquement) ; views/investor/ : connexion, parcours, suivi
 ├── assets/                Feuille de style, logo
-└── tests/                 101 tests unitaires
+└── tests/                 157 tests unitaires
 ```
 
 ---
@@ -161,3 +218,39 @@ QuantInvest_Pro/
 - Memmel, C. (2003). *Performance Hypothesis Testing with the Sharpe Ratio*.
 - DeMiguel, V., Garlappi, L., Uppal, R. (2009). *Optimal Versus Naive Diversification*.
 - Sortino, F., Price, L. (1994). *Performance Measurement in a Downside Risk Framework*.
+
+## Alertes par e-mail
+
+L'application peut envoyer un e-mail **dans la minute** où une alerte apparaît sur un plan enregistré :
+rééquilibrage nécessaire (écart de plus de 5 points), perte au-delà de la limite acceptée, concentration
+(une action > 10 % ou un secteur > 20 %). Chaque alerte n'est envoyée qu'une fois tant qu'elle reste active.
+
+**1. Choisir un serveur SMTP gratuit**
+
+| Service | Limite gratuite | Hôte (`QI_SMTP_HOST`) | Identifiants |
+|---|---|---|---|
+| Gmail (le plus simple) | ≈ 500 e-mails / jour | `gmail` | votre adresse Gmail + un **mot de passe d'application** (Compte Google → Sécurité → Validation en deux étapes → Mots de passe des applications) |
+| Brevo | 300 e-mails / jour | `brevo` | identifiant et clé SMTP fournis par Brevo |
+| Mailjet | 200 e-mails / jour | `mailjet` | clé API et clé secrète Mailjet |
+| Outlook | usage personnel | `outlook` | adresse Outlook + mot de passe d'application |
+
+**2. Donner les identifiants dans le terminal** (jamais dans le code ni sur GitHub) :
+
+```bash
+export QI_SMTP_HOST=gmail
+export QI_SMTP_USER=votre.adresse@gmail.com
+export QI_SMTP_PASSWORD='mot de passe d application'
+```
+
+**3. Activer les alertes** : dans l'application, *Mon suivi* → *Me prévenir par e-mail* (adresse + interrupteur),
+puis « Envoyer un e-mail de test ». Lancez `streamlit run app.py` dans le même terminal que les `export`.
+
+**4. Lancer la surveillance** dans un second terminal (avec les mêmes `export`) :
+
+```bash
+python scripts/alert_watcher.py
+```
+
+Elle vérifie tous les plans **toutes les 60 secondes** et relit les cours toutes les 5 minutes
+(`--refresh 1` pour chaque minute, au risque d'être limité par Yahoo Finance). Autres options :
+`--once` (une vérification, pour `cron`) et `--test adresse@exemple.com` (e-mail de test).
