@@ -10,7 +10,7 @@ from core.investor.data import clean_fx, fx_rate, money_market, to_currency
 from core.investor.decision import build_sheet
 from core.investor.markets import INTERNATIONAL, MAROC, MODEL, SIMULATION, availability, entry_cost, fx_needed, fx_tickers
 from core.investor.profile import (DONT_KNOW, MAX_POINTS, PROFILES, QUESTIONS, coherence_alerts, compute_profile,
-                                   horizon_answer, influence)
+                                   horizon_answer, influence, profile_from_points)
 from core.investor.projection import bootstrap_project, fx_effect, one_year_scenarios, project, risk_report
 from core.investor.selection import allocate, drift, score_stocks
 from core.investor.strategies import NAMES, choose, class_targets, net_of_costs, optimize, propose, simple_weights, walk_forward
@@ -44,12 +44,19 @@ def answers(i: int) -> dict:
 # Profil
 # --------------------------------------------------------------------------- #
 def test_profile_extremes_and_score():
-    assert MAX_POINTS == 40
+    assert len(QUESTIONS) == 6 and MAX_POINTS == 24
     worst = {q: min(range(len(o)), key=lambda i, o=o: o[i][1]) for q, _, o in QUESTIONS}
     best = {q: max(range(len(o)), key=lambda i, o=o: o[i][1]) for q, _, o in QUESTIONS}
     low, high = compute_profile(worst), compute_profile(best)
-    assert low.profil == "conservateur" and low.score == 0
-    assert high.profil == "agressif" and high.score == 100 and not high.plafonds
+    assert low.profil == "conservateur" and low.points == 6
+    assert high.profil == "agressif" and high.points == 24 and not high.plafonds
+
+
+@pytest.mark.parametrize("points,expected", [(6, "conservateur"), (10, "conservateur"), (11, "modere"),
+                                             (15, "modere"), (16, "equilibre"), (20, "equilibre"),
+                                             (21, "agressif"), (24, "agressif")])
+def test_profile_thresholds(points, expected):
+    assert profile_from_points(points) == expected
 
 
 def best_answers() -> dict:
@@ -64,12 +71,15 @@ def test_profile_prudence_rules_only_lower():
     a = best_answers()
     a["reaction"] = 0
     assert compute_profile(a).profil == "modere"
+    a = best_answers()
+    a["perte"] = 0
+    assert compute_profile(a).profil == "conservateur"
 
 
 def test_profile_missing_answer():
     a = answers(1)
-    del a["age"]
-    with pytest.raises(ValueError, match="age"):
+    del a["connaissance"]
+    with pytest.raises(ValueError, match="connaissance"):
         compute_profile(a)
 
 
@@ -255,7 +265,7 @@ def test_markets_definitions():
 def test_accounts_create_authenticate_and_plans(tmp_path):
     acc = Accounts(tmp_path)
     assert acc.create("Fatima.C", "motdepasse1", "motdepasse1", "Fatima") == []
-    stored = (tmp_path / "users.json").read_text()
+    stored = (tmp_path / "accounts.db").read_bytes().decode("utf-8", "ignore")
     assert "motdepasse1" not in stored
     assert acc.authenticate("fatima.c", "motdepasse1") and not acc.authenticate("fatima.c", "mauvais1")
     assert acc.create("fatima.c", "autre1234", "autre1234")  # identifiant déjà pris
@@ -320,7 +330,7 @@ def test_availability_and_entry_cost():
 
 def test_coherence_alerts_and_influence():
     a = answers(3)
-    a["perte"] = 0          # n'accepte que 5 % de perte
+    a["perte"] = 1          # n'accepte que 5 % de perte
     alerts = coherence_alerts(a, "agressif", 50_000, 2, reserve=0, expenses=1000, ccy="MAD")
     text = " ".join(alerts)
     assert len(alerts) >= 3 and "5%" in text.replace(" ", "")
@@ -333,12 +343,12 @@ def test_coherence_alerts_and_influence():
 # --------------------------------------------------------------------------- #
 # Prise en main : parcours court, « Je ne sais pas », repères, démo, sauvegarde, avis
 # --------------------------------------------------------------------------- #
-def test_horizon_answer_and_liquidity_rule():
-    assert [horizon_answer(y) for y in (1, 3, 5, 10, 11)] == [0, 1, 2, 2, 3]
+def test_horizon_answer_and_short_horizon_rule():
+    assert [horizon_answer(y) for y in (1, 2, 4, 5, 10, 11)] == [0, 1, 1, 2, 2, 3]
     a = best_answers()
-    a["liquidite"] = 0
+    a["horizon"] = 0
     r = compute_profile(a)
-    assert r.profil == "modere" and any("récupérer" in c for c in r.plafonds)
+    assert r.profil == "conservateur" and any("2 ans" in c for c in r.plafonds)
 
 
 def test_dont_know_suggests_the_most_prudent_answers():
@@ -430,7 +440,7 @@ def test_results_and_risk_takeaways():
     from core.investor.insights import results_takeaway, risk_takeaway
     t = results_takeaway(10_000, 15_000, 8_000, 0.12, 10, "MAD")
     assert "10 000 MAD" in t and "moins de 8 000 MAD" in t and "12 %" in t
-    assert "au moins" in results_takeaway(10_000, 15_000, 11_000, 0.02, 10, "MAD")
+    assert "Selon le modèle" in t and "pas une perte maximale" in t
     assert "plus que" in risk_takeaway(-0.30, -3_000, 0.20, "MAD")
     assert "reste dans" in risk_takeaway(-0.10, -1_000, 0.20, "MAD")
 

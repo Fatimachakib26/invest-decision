@@ -14,11 +14,12 @@ from core.investor.accounts import Accounts
 from core.investor.market_view import (trim_incomplete, RANGES, class_summary, drawdown, market_reading, performance_table,
                                        portfolio_value, start_of, trend_state)
 from core.investor.markets import CLASSES, MARKETS
-from core.investor.notify import plan_alerts, smtp_config
+from core.investor.notify import smtp_config
+from core.investor.review import decisions_to_review, snapshot
 
 MARKET_CHOICES = {"Maroc · MAD": ("MA", "MAD"), "International · USD": ("INT", "USD")}
-STEP_LABELS = ["Marché", "Vos réponses", "Votre profil", "Actions", "Stratégies", "Résultats", "Risques",
-               "Actualités", "Décision"]
+STEP_LABELS = ["Ma situation", "Ma situation", "Mes possibilités", "Mes possibilités", "Comparer et simuler",
+               "Comparer et simuler", "Comparer et simuler", "Ma décision"]
 
 user = st.session_state.get("user")
 name = st.session_state.get("user_name", "")
@@ -38,20 +39,94 @@ m = MARKETS[code]
 d = load_market(code, ccy)
 names = {a.ticker: a.nom for a in m.assets}
 
-# ------------------------------------------------------------------ 1. À faire
-section("À faire", "tiré de vos plans, de votre parcours et de vos alertes")
-items = []
 price_cache = {(code, ccy): d}
-for i, p in enumerate(plans):
+for p in plans:
     key = (p["marche_code"], p["devise"])
     if key not in price_cache:
         price_cache[key] = load_market(*key)
-    if price_cache[key] is None:
+
+# ------------------------------------------------------------------ 0. Mon plan en chiffres
+if plans and price_cache.get((plans[-1]["marche_code"], plans[-1]["devise"])) is not None:
+    lp = plans[-1]
+    lprices = price_cache[(lp["marche_code"], lp["devise"])]["prix"]
+    snap = snapshot(lp, lprices)
+    c = lp["devise"]
+    section("Mon plan en chiffres", f"plan du {lp['enregistre_le'][:10]} · simulation d'achat, pas de transactions réelles")
+    r1 = st.columns(5)
+    with r1[0]:
+        tile("Capital investi (estimé)", money(snap["capital_investi"], c), sub="hors liquidités")
+    with r1[1]:
+        tile("Valeur actuelle", money(snap["valeur"], c) if snap["valeur"] is not None else "—",
+             sub="prix manquant : " + ", ".join(snap["prix_manquants"]) if snap["prix_manquants"] else "")
+    with r1[2]:
+        tile("Gain ou perte net d'apports", money(snap["gain_net"], c) if snap["gain_net"] is not None else "—")
+    with r1[3]:
+        tile("Liquidités", money(snap["liquidites"], c))
+    with r1[4]:
+        tile("Risque estimé", snap["risque"])
+    r2 = st.columns(4)
+    with r2[0]:
+        tile("Objectif", pct(snap["progression"], 0) + " atteint" if snap["progression"] is not None else "non défini",
+             sub=money(snap["objectif"], c) if snap["objectif"] else "")
+    with r2[1]:
+        tile("Écart à l'allocation cible", pct(snap["ecart_max"], 1) if snap["ecart_max"] is not None else "—",
+             sub="écart maximal")
+    with r2[2]:
+        nd, amt = snap["prochain_versement"]
+        tile("Prochain versement prévu", money(amt, c), sub=f"{nd:%d/%m/%Y} (hypothèse : 1er du mois)")
+    with r2[3]:
+        tile("Dernières données", f"{snap['derniere_donnee']:%d/%m/%Y}",
+             sub=("données fictives" if st.session_state.get("demo") else
+                  f"il y a {snap['age_donnees']} j · clôtures quotidiennes, pas du temps réel"))
+    comp = lp.get("compatibilite")
+    if comp:
+        st.caption(f"Statut du plan : **{comp['libelle']}**")
+
+# ------------------------------------------------------------------ 0 bis. Portefeuille réel (transactions)
+real_tx = accounts.transactions(user) if user else st.session_state.get("guest_tx", [])
+real_tx = [t for t in real_tx if t.get("devise_portefeuille", ccy) == ccy]
+if real_tx:
+    from core.investor import transactions as T
+    lg = T.build(real_tx, ccy)
+    vr = T.valuation(lg, d["prix"].iloc[-1] if d is not None else pd.Series(dtype=float))
+    section("Portefeuille réel", f"d'après vos {len(real_tx)} opérations enregistrées, en {ccy}")
+    r = st.columns(4)
+    with r[0]:
+        tile("Valeur actuelle", money(vr["valeur"], ccy) if vr["valeur"] is not None else "incomplète",
+             sub=("cours manquant : " + ", ".join(vr["manquants"])) if vr["manquants"] else "")
+    with r[1]:
+        tile("Capital effectivement investi", money(float(lg.positions["cout_total"].sum()) if not lg.positions.empty else 0.0, ccy))
+    with r[2]:
+        tile("Gain ou perte net d'apports", money(vr["valeur"] - lg.apports, ccy) if vr["valeur"] is not None else "—")
+    with r[3]:
+        tile("Liquidités disponibles", money(lg.liquidites, ccy))
+    st.page_link("views/investor/portfolio.py", label="Détail du portefeuille réel", icon=":material/account_balance_wallet:")
+
+# ------------------------------------------------------------------ 1. Décisions à examiner
+reviews = []
+for p in plans:
+    pdat = price_cache.get((p["marche_code"], p["devise"]))
+    if pdat is None:
         continue
     pm = MARKETS[p["marche_code"]]
-    for a in plan_alerts(p, price_cache[key]["prix"], {t: pm.asset(t).nom for t in p["poids"] if t in pm.tickers}):
-        items.append(("urgent", f"{a['titre']} — plan « {p['strategie']} » du {p['enregistre_le'][:10]}",
-                      a["texte"].split("\n")[0]))
+    for r in decisions_to_review(p, pdat["prix"], {t: pm.asset(t).nom for t in p["poids"] if t in pm.tickers}):
+        reviews.append((p, r))
+ICON = {"élevée": "🔴", "moyenne": "🟠", "faible": "⚪"}
+if plans:
+    section("Décisions à examiner", "faits, importance, options : ne rien faire est toujours une option")
+if reviews:
+    for p, r in sorted(reviews, key=lambda x: ["élevée", "moyenne", "faible"].index(x[1]["importance"]))[:6]:
+        with st.expander(f"{ICON[r['importance']]} {r['titre']} — plan du {p['enregistre_le'][:10]}"):
+            st.markdown(f"**Faits observés** : {r['faits']}\n\n**Importance** : {r['importance']}\n\n"
+                        "**À vérifier**\n" + "\n".join(f"- {x}" for x in r["conditions"]) + "\n\n"
+                        "**Options**\n" + "\n".join(f"- {x}" for x in r["options"]) + "\n\n"
+                        f"**Conséquences possibles** : {r['consequences']}")
+elif plans:
+    html('<div class="qi-allgood">✓ Aucune décision à examiner pour l\'instant.</div>')
+
+# ------------------------------------------------------------------ 2. À faire
+section("À faire", "parcours, compte, alertes")
+items = []
 step = inv.get("step", 0)
 if 0 < step < len(STEP_LABELS) - 1:
     items.append(("conseil", f"Reprendre votre parcours à l'étape {step + 1} : {STEP_LABELS[step]}",
@@ -73,8 +148,8 @@ with st.container(border=True):
     else:
         html('<div class="qi-allgood">✓ Rien d\'urgent. Vos plans sont dans les clous.</div>')
     b1, b2, b3 = st.columns(3)
-    b1.page_link("views/investor/journey.py", label="Mon parcours", icon=":material/explore:")
-    b2.page_link("views/investor/follow.py", label="Mon suivi et mes alertes", icon=":material/monitoring:")
+    b1.page_link("views/investor/journey.py", label="Construire mon plan", icon=":material/explore:")
+    b2.page_link("views/investor/follow.py", label="Mes plans et mes alertes", icon=":material/monitoring:")
     b3.page_link("views/investor/markets_page.py", label="Explorer les marchés", icon=":material/candlestick_chart:")
 
 if d is None:
@@ -159,7 +234,7 @@ else:
             else:
                 st.info("Plan enregistré récemment : la valeur s'affichera dès les prochaines cotations.")
             if len(plans) > 1:
-                st.caption(f"Plan le plus récent sur {len(plans)} — tous vos plans sont dans « Mon suivi ».")
+                st.caption(f"Plan le plus récent sur {len(plans)} — tous vos plans sont dans « Mon portefeuille ».")
 
 # ------------------------------------------------------------------ 4. Actualités
 section("Actualités", "Yahoo Finance")

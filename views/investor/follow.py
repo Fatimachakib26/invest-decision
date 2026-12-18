@@ -15,10 +15,10 @@ from core.investor.decision import build_sheet
 from core.investor.market_view import drawdown, portfolio_value
 from core.investor.markets import MARKETS
 from core.investor.notify import plan_alerts, send_email, smtp_config
-from core.investor.projection import project
+from core.investor.plan_update import projection_for, recompute
 from core.investor.selection import drift
 
-page_header("Mon suivi", "Vos plans enregistrés : versements, écart à la répartition, alertes.", "Investir")
+page_header("Mes plans", "Plans enregistrés (simulations) : versements, écarts, alertes.", "Mon portefeuille")
 user = st.session_state.get("user")
 if not user:
     st.info("Le suivi est réservé aux comptes : en mode invité, rien n'est enregistré. Déconnectez-vous puis "
@@ -27,7 +27,7 @@ if not user:
 accounts = Accounts()
 plans = accounts.plans(user)
 if not plans:
-    st.info("Aucun plan enregistré. Terminez « Mon parcours » puis cliquez sur « Enregistrer mon plan ».")
+    st.info("Aucun plan enregistré. Terminez « Construire mon plan » puis cliquez sur « Enregistrer mon plan ».")
     st.page_link("views/investor/journey.py", label="Aller à mon parcours", icon="🧭")
     st.stop()
 
@@ -36,7 +36,9 @@ idx = st.selectbox("Plan", range(len(plans)), index=len(plans) - 1,
                                          f"{money(plans[i]['initial'], plans[i]['devise'])}")
 plan = plans[idx]
 c = plan["devise"]
-f = plan.get("frais_num", {"achat": 0.0, "annuels": 0.0})
+if plan.get("versions"):
+    st.caption(f"Version {plan.get('version', len(plan['versions']) + 1)} du plan · "
+               f"{len(plan['versions'])} version(s) précédente(s) conservée(s).")
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("Profil", plan["profil"])
 k2.metric("Stratégie", plan["strategie"])
@@ -49,18 +51,17 @@ c1, c2 = st.columns([1, 2])
 new_monthly = c1.number_input(f"Versement mensuel ({c})", 0.0,
                               value=float(plan["mensuel"]), step=100.0, format="%.0f")
 new_h = c1.number_input("Horizon (années)", 1, 40, int(plan["horizon"]))
-pj = project(plan["initial"], new_monthly, int(new_h), plan["mu"], plan["sigma"], f.get("achat", 0),
-             f.get("annuels", 0), plan.get("inflation", 0.0), horizons=(int(new_h),))
-old = project(plan["initial"], plan["mensuel"], int(new_h), plan["mu"], plan["sigma"], f.get("achat", 0),
-              f.get("annuels", 0), plan.get("inflation", 0.0), horizons=(int(new_h),))
-r_new, r_old = pj.resume.iloc[-1], old.resume.iloc[-1]
+# Mêmes frais d'entrée que le parcours (achat + change sur la part étrangère)
+pj = projection_for(plan, new_monthly, int(new_h))
+old = projection_for(plan, plan["mensuel"], int(new_h))
+r_new, r_old = pj.resume.loc[int(new_h)], old.resume.loc[int(new_h)]
 c2.metric(f"Valeur médiane dans {new_h} ans", money(r_new["Médian"], c),
           money(r_new["Médian"] - r_old["Médian"], c) if new_monthly != plan["mensuel"] else None)
 c2.caption(f"Scénarios : défavorable {money(r_new['Pessimiste (10 %)'], c)} · favorable "
            f"{money(r_new['Optimiste (90 %)'], c)}, pour {money(r_new['Total versé'], c)} versés. Ce ne sont pas des promesses.")
 if (new_monthly != plan["mensuel"] or new_h != plan["horizon"]) and c1.button("Enregistrer la modification", type="primary"):
-    accounts.update_plan(user, idx, mensuel=float(new_monthly), horizon=int(new_h))
-    st.success("Plan mis à jour.")
+    accounts.replace_plan(user, idx, recompute(plan, float(new_monthly), int(new_h)))
+    st.success("Plan recalculé (projections, synthèse et fiche). L'ancienne version est conservée.")
     st.rerun()
 
 # 2. Écart à l'allocation

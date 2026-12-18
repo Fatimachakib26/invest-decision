@@ -109,7 +109,7 @@ MAROC = Market(
         "(la série de Maroc Telecom à Paris contient des erreurs) : elles ne sont pas proposées.",
         "Frais de courtage et de conversion plus élevés qu'à l'international.",
     ),
-    assets=(Asset("MONE.MA", "Placement monétaire en dirhams (OPCVM monétaire, dépôt à terme)", "monetaire", "MAD",
+    assets=(Asset("MONE.MA", "Hypothèse monétaire en dirhams (au taux directeur, pas un produit)", "monetaire", "MAD",
                   "Fonds", "Hypothèse : rendement égal au taux directeur de Bank Al-Maghrib, sans variation ni "
                   "risque de change. À souscrire auprès d'une banque marocaine.", 0.40, synthetique=True),)
     + _ETF + _STOCKS,

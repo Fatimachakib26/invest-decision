@@ -113,7 +113,7 @@ def plan_alerts(plan: dict, prices: pd.DataFrame, names: dict | None = None) -> 
                              + "\n".join(lines)})
     loss = float((w * growth).sum()) - 1
     accepted = plan.get("perte_acceptee")
-    if accepted is not None and -loss > accepted:
+    if accepted is not None and -loss > max(accepted, 0.01):
         out.append({"id": "perte", "titre": "Perte au-delà de votre limite",
                     "texte": f"Votre investissement initial vaut {_fmt(value, ccy)} ({_p(loss)} depuis l'achat), "
                              f"soit plus que la perte de {_p(accepted)} que vous aviez dit accepter. "
