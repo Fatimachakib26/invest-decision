@@ -64,8 +64,7 @@ def words(*terms: str) -> None:
 
 def demo_banner() -> None:
     if st.session_state.get("demo"):
-        st.warning("**Mode démo — données fictives.** Les cours sont inventés pour tester l'application : "
-                   "aucun résultat ne reflète un vrai marché.", icon="🧪")
+        st.warning("**Mode démo** : données fictives.", icon="🧪")
 
 
 def data_banner(d: dict | None) -> None:
@@ -98,8 +97,7 @@ def card(title: str, body: str, accent: str = "") -> None:
 
 
 def disclaimer() -> None:
-    st.caption("⚖️ Outil pédagogique d'aide à la décision : ce n'est pas un conseil en investissement agréé. "
-                 "Aucun ordre réel n'est passé. Les performances passées ne préjugent pas des performances futures.")
+    st.caption("⚖️ Outil pédagogique, pas un conseil en investissement. Le passé ne garantit pas l'avenir.")
 
 
 # --------------------------------------------------------------------------- #

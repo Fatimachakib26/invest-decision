@@ -42,6 +42,33 @@ python -m pytest -q tests
 
 ---
 
+## Version 13 : ce qui a changé
+Détail complet : [`docs/V13_JOURNAL.md`](docs/V13_JOURNAL.md). Guide pas à pas : [`docs/GUIDE_UTILISATEUR.md`](docs/GUIDE_UTILISATEUR.md).
+
+| Domaine | Nouveauté |
+|---|---|
+| Calculs | Aucune renormalisation silencieuse : contraintes infaisables → message explicite ; covariance Ledoit-Wolf ; cours de change corrigés avec les seules séances passées |
+| Compatibilité | `core/investor/suitability.py` : *compatible*, *à adapter*, *incompatible* ou *non vérifiable*, avec les contrôles détaillés (risque, perte, horizon, budget, précaution, liquidité, plafonds, frais, accès, données) |
+| Parcours | 4 étapes : situation et objectif → possibilités → comparer et simuler → décision ; capacité financière (revenus, charges, réserve) combinée à la tolérance au risque |
+| Tableau de bord | Plan en chiffres, décisions à examiner (faits, options, conséquences) |
+| Simulateur | Tous les paramètres modifiables, retraits, probabilité d'atteindre l'objectif, sensibilité |
+| Portefeuille réel | Journal d'opérations (achat, vente, dividende, frais, apport, retrait), coût moyen, TWR, XIRR, import CSV/Excel, rééquilibrage sans vente par défaut |
+| Plan d'achat | Quantités entières ou fractionnaires, frais fixes et proportionnels, budget jamais dépassé, reliquat en liquidités |
+| Placements | Recherche et filtres (type, classe, devise, secteur, risque, liquidité, frais, accès, qualité des données), fiches, liste de surveillance, import de cours vérifiés (Bourse de Casablanca) et de catalogues d'OPCVM sourcés |
+| Tests historiques | Les actions sont resélectionnées à chaque date avec les seules données passées ; biais du survivant signalé |
+| Stockage | Comptes en SQLite (`data/users/accounts.db`), migration automatique de l'ancien `users.json` |
+| Performance | Pages affichées en 0,3 à 0,8 s (mode démo, mesuré avec Playwright) ; recalcul du simulateur ≈ 0,25 s |
+
+### Limites restantes
+- Aucune donnée de la Bourse de Casablanca ni des OPCVM marocains n'est intégrée par défaut : il faut les **importer** depuis une source vérifiée (aucune donnée n'est inventée).
+- Les taux Bank Al-Maghrib (2,25 %) et l'inflation HCP (0,7 %) sont saisis à la main : date de vérification affichée « à revérifier ».
+- Les règles d'accès (contrôle des changes, comptes titres) sont des **notes à vérifier** auprès d'une banque, pas un avis juridique.
+- Projections fondées sur l'historique : ce ne sont ni des promesses ni des plafonds de perte.
+- Aucun ordre réel n'est passé ; le plan d'achat est une simulation.
+- SQLite convient à un usage local ou de démonstration (pas de serveur multi-utilisateur, pas de fournisseur d'identité).
+
+---
+
 ## Espace investisseur (version 2)
 L'application s'ouvre sur une **page de connexion** (création de compte, connexion, ou essai sans compte).
 L'investisseur suit ensuite un **parcours guidé**, une étape par écran, avec une barre de progression,
@@ -192,7 +219,7 @@ QuantInvest_Pro/
 ├── core/investor/         Parcours investisseur : marchés, profil, stratégies, projection, comptes, fiche
 ├── views/                 Les pages (affichage uniquement) ; views/investor/ : connexion, parcours, suivi
 ├── assets/                Feuille de style, logo
-└── tests/                 157 tests unitaires
+└── tests/                 209 tests (pytest), dont 42 pour la V13
 ```
 
 ---

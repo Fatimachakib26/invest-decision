@@ -40,7 +40,8 @@ init_state()
 if not st.session_state.get("authenticated"):
     # Les adresses des pages connectées (ex. après un rechargement, qui ferme la session) mènent à l'accueil
     # au lieu d'un message « Page not found ».
-    private = ["dashboard", "journey", "follow", "markets_page", "news_page", "example", "glossary", "method"]
+    private = ["dashboard", "journey", "follow", "markets_page", "news_page", "example", "glossary", "method",
+               "simulator", "portfolio", "explorer"]
     st.navigation([st.Page("views/investor/login.py", title="Accueil", icon=":material/login:", default=True),
                    *[st.Page("views/investor/login.py", title="Accueil", url_path=u) for u in private],
                    st.Page("views/investor/presentation.py", title="Présentation du projet",
@@ -50,19 +51,26 @@ if not st.session_state.get("authenticated"):
 
 # 2. Espace investisseur uniquement (parcours guidé, suivi, actualités, glossaire)
 SECTIONS = {
-    "Vue d'ensemble": [
+    "Accueil": [
         st.Page("views/investor/dashboard.py", title="Tableau de bord", icon=":material/space_dashboard:",
                 default=True),
     ],
-    "Investir": [
-        st.Page("views/investor/journey.py", title="Mon parcours", icon=":material/explore:"),
-        st.Page("views/investor/follow.py", title="Mon suivi", icon=":material/monitoring:"),
+    "Construire mon plan": [
+        st.Page("views/investor/journey.py", title="Mon plan", icon=":material/explore:"),
     ],
-    "Marchés": [
+    "Explorer": [
+        st.Page("views/investor/explorer.py", title="Placements", icon=":material/search:"),
         st.Page("views/investor/markets_page.py", title="Marchés", icon=":material/candlestick_chart:"),
         st.Page("views/investor/news_page.py", title="Actualités", icon=":material/newspaper:"),
     ],
-    "Apprendre": [
+    "Mon portefeuille": [
+        st.Page("views/investor/portfolio.py", title="Portefeuille réel", icon=":material/account_balance_wallet:"),
+        st.Page("views/investor/follow.py", title="Mes plans", icon=":material/monitoring:"),
+    ],
+    "Analyse avancée": [
+        st.Page("views/investor/simulator.py", title="Simulateur", icon=":material/tune:"),
+    ],
+    "Connaissances": [
         st.Page("views/investor/example.py", title="Démo guidée", icon=":material/visibility:"),
         st.Page("views/investor/glossary.py", title="Glossaire", icon=":material/menu_book:"),
         st.Page("views/investor/method.py", title="Nos calculs", icon=":material/calculate:"),

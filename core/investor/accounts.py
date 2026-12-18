@@ -3,8 +3,10 @@ Comptes investisseurs locaux (démonstration) et plans enregistrés.
 
 Mots de passe : PBKDF2-HMAC-SHA256, 200 000 itérations, sel aléatoire de 16 octets
 (bibliothèque standard Python, aucun mot de passe stocké en clair).
-Fichier : data/users/users.json (exclu de Git). Une vraie plateforme utiliserait
-une base de données et un fournisseur d'identité.
+Stockage : base SQLite data/users/accounts.db (exclue de Git), une ligne par compte,
+écritures en transaction. Un ancien fichier users.json est migré automatiquement au
+premier accès puis renommé users.json.migre (conservé comme sauvegarde).
+Une vraie plateforme utiliserait en plus un fournisseur d'identité.
 """
 from __future__ import annotations
 
@@ -13,6 +15,7 @@ import hmac
 import json
 import re
 import secrets
+import sqlite3
 from datetime import datetime
 from pathlib import Path
 
@@ -31,19 +34,56 @@ def _hash(password: str, salt: bytes) -> str:
 class Accounts:
     def __init__(self, directory: Path = USERS_DIR):
         self.dir = Path(directory)
-        self.path = self.dir / "users.json"
+        self.db = self.dir / "accounts.db"
+        self.legacy = self.dir / "users.json"
+
+    def _connect(self) -> sqlite3.Connection:
+        self.dir.mkdir(parents=True, exist_ok=True)
+        con = sqlite3.connect(self.db, timeout=10)
+        con.execute("CREATE TABLE IF NOT EXISTS comptes (identifiant TEXT PRIMARY KEY, donnees TEXT NOT NULL, "
+                    "modifie_le TEXT NOT NULL)")
+        return con
+
+    def migrate(self) -> int:
+        """Importe users.json dans SQLite (une seule fois). Renvoie le nombre de comptes migrés."""
+        if not self.legacy.exists():
+            return 0
+        try:
+            data = json.loads(self.legacy.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return 0
+        with self._connect() as con:
+            for user, rec in data.items():
+                con.execute("INSERT OR IGNORE INTO comptes VALUES (?, ?, ?)",
+                            (user, json.dumps(rec, ensure_ascii=False, default=str), datetime.now().isoformat()))
+        self.legacy.replace(self.legacy.with_name("users.json.migre"))
+        return len(data)
 
     def _load(self) -> dict:
+        self.migrate()
         try:
-            return json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            con = self._connect()
+            try:
+                return {u: json.loads(d) for u, d in con.execute("SELECT identifiant, donnees FROM comptes")}
+            finally:
+                con.close()
+        except (sqlite3.Error, ValueError):
             return {}
 
     def _save(self, data: dict) -> None:
-        self.dir.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-        tmp.replace(self.path)
+        now = datetime.now().isoformat()
+        con = self._connect()
+        try:
+            with con:                                   # une seule transaction : tout ou rien
+                known = {u for (u,) in con.execute("SELECT identifiant FROM comptes")}
+                for user in known - set(data):
+                    con.execute("DELETE FROM comptes WHERE identifiant = ?", (user,))
+                for user, rec in data.items():
+                    con.execute("INSERT INTO comptes VALUES (?, ?, ?) ON CONFLICT(identifiant) DO UPDATE SET "
+                                "donnees = excluded.donnees, modifie_le = excluded.modifie_le",
+                                (user, json.dumps(rec, ensure_ascii=False, default=str), now))
+        finally:
+            con.close()
 
     @staticmethod
     def check_new(username: str, password: str, confirm: str) -> list[str]:
@@ -98,10 +138,43 @@ class Accounts:
         data[username]["plans"][index].update(changes, modifie_le=datetime.now().isoformat(timespec="minutes"))
         self._save(data)
 
+    def replace_plan(self, username: str, index: int, plan: dict) -> None:
+        """Remplace un plan par sa version recalculée (l'ancienne version reste dans plan['versions'])."""
+        data = self._load()
+        data[username]["plans"][index] = dict(plan, modifie_le=datetime.now().isoformat(timespec="minutes"))
+        self._save(data)
+
     def delete_plan(self, username: str, index: int) -> None:
         data = self._load()
         del data[username]["plans"][index]
         self._save(data)
+
+    # Portefeuille réel : journal de transactions (propre à chaque compte)
+    def transactions(self, username: str) -> list[dict]:
+        return list(self._load().get(username, {}).get("transactions", []))
+
+    def set_transactions(self, username: str, txs: list[dict]) -> None:
+        data = self._load()
+        if username not in data:
+            raise KeyError("Compte introuvable.")
+        data[username]["transactions"] = list(txs)
+        self._save(data)
+
+    def add_transactions(self, username: str, txs: list[dict]) -> None:
+        self.set_transactions(username, self.transactions(username) + list(txs))
+
+    def delete_transaction(self, username: str, tx_id: str) -> None:
+        self.set_transactions(username, [t for t in self.transactions(username) if t.get("id") != tx_id])
+
+    # Liste de surveillance
+    def watchlist(self, username: str) -> list[str]:
+        return list(self._load().get(username, {}).get("surveillance", []))
+
+    def set_watchlist(self, username: str, items: list[str]) -> None:
+        data = self._load()
+        if username in data:
+            data[username]["surveillance"] = sorted(set(items))
+            self._save(data)
 
     # Sauvegarde automatique du parcours en cours (reprise plus tard)
     def save_draft(self, username: str, draft: dict) -> None:

@@ -26,20 +26,32 @@ class Projection:
     resume: pd.DataFrame             # par horizon : versé, frais, pessimiste, médian, optimiste, réel, P(perte)
     frais_achat: float               # frais d'achat sur tout le plan (certains)
     frais_annuels: float             # frais annuels cumulés (trajectoire médiane), sur l'horizon choisi
+    finales: np.ndarray | None = None    # valeur de chaque trajectoire à l'horizon choisi
+    retraits: float = 0.0                # total retiré sur l'horizon choisi (si retraits)
+
+    def prob_atteindre(self, objectif: float) -> float:
+        """Part des trajectoires SIMULÉES qui atteignent l'objectif : probabilité conditionnelle au modèle."""
+        return float((self.finales >= objectif).mean()) if self.finales is not None and objectif > 0 else float("nan")
 
 
 def _simulate(log_r: np.ndarray, methode: str, initial: float, monthly: float, years: int, fee_buy: float,
-              fee_annual: float, inflation: float, horizons: tuple[int, ...]) -> Projection:
-    """Chaque mois : V ← V × exp(r) ; frais annuels V × taux/12 prélevés ; versement × (1 − frais d'achat)."""
+              fee_annual: float, inflation: float, horizons: tuple[int, ...], withdraw: float = 0.0,
+              withdraw_from: int = 0) -> Projection:
+    """Chaque mois : V ← V × exp(r) ; frais annuels V × taux/12 prélevés ; versement × (1 − frais d'achat) ;
+    puis retrait mensuel (à partir de l'année `withdraw_from`), limité à la valeur disponible."""
     n_paths, n = log_r.shape
     v = np.full(n_paths, initial * (1 - fee_buy))
     fees = np.full(n_paths, initial * fee_buy)
+    out = np.zeros(n_paths)
     paths, fee_paths = np.empty((n_paths, n)), np.empty((n_paths, n))
     for k in range(n):
         v = v * np.exp(log_r[:, k])
         f = v * fee_annual / 12
         v = v - f + monthly * (1 - fee_buy)
         fees = fees + f + monthly * fee_buy
+        if withdraw > 0 and k >= 12 * withdraw_from:
+            take = np.minimum(withdraw, np.maximum(v, 0))
+            v, out = v - take, out + take
         paths[:, k], fee_paths[:, k] = v, fees
     months = np.arange(1, n + 1)
     paid = initial + monthly * months
@@ -56,7 +68,9 @@ def _simulate(log_r: np.ndarray, methode: str, initial: float, monthly: float, y
                      "Probabilité de finir sous le total versé": float((paths[:, k] < paid[k]).mean())})
     total_paid = initial + monthly * 12 * years
     annual = float(df["Frais"].iloc[12 * years - 1] - fee_buy * total_paid)
-    return Projection(methode, df, pd.DataFrame(rows).set_index("Horizon (années)"), fee_buy * total_paid, annual)
+    withdrawn = float(withdraw * max(0, 12 * years - 12 * withdraw_from)) if withdraw > 0 else 0.0
+    return Projection(methode, df, pd.DataFrame(rows).set_index("Horizon (années)"), fee_buy * total_paid, annual,
+                      paths[:, 12 * years - 1].copy(), withdrawn)
 
 
 def _check(initial: float, monthly: float, years: int) -> None:
@@ -66,14 +80,15 @@ def _check(initial: float, monthly: float, years: int) -> None:
 
 def project(initial: float, monthly: float, years: int, mu: float, sigma: float, fee_buy: float = 0.0,
             fee_annual: float = 0.0, inflation: float = 0.0, n_paths: int = 2000, seed: int = 42,
-            horizons: tuple[int, ...] = (5, 10, 20)) -> Projection:
+            horizons: tuple[int, ...] = (5, 10, 20), withdraw: float = 0.0, withdraw_from: int = 0) -> Projection:
     """Méthode 1 — loi normale : rendements logarithmiques mensuels indépendants,
     r ~ N((μ − σ²/2)/12, σ/√12). Limite : sous-estime les chutes extrêmes et les périodes agitées."""
     _check(initial, monthly, years)
     n = 12 * max(years, *horizons)
     rng = np.random.default_rng(seed)
     r = rng.normal((mu - sigma**2 / 2) / 12, sigma / np.sqrt(12), size=(n_paths, n))
-    return _simulate(r, "Loi normale", initial, monthly, years, fee_buy, fee_annual, inflation, horizons)
+    return _simulate(r, "Loi normale", initial, monthly, years, fee_buy, fee_annual, inflation, horizons,
+                     withdraw, withdraw_from)
 
 
 def monthly_log_returns(daily: pd.Series) -> pd.Series:
@@ -83,7 +98,7 @@ def monthly_log_returns(daily: pd.Series) -> pd.Series:
 def bootstrap_project(daily_returns: pd.Series, initial: float, monthly: float, years: int, mu: float,
                       fee_buy: float = 0.0, fee_annual: float = 0.0, inflation: float = 0.0, block: int = 6,
                       n_paths: int = 2000, seed: int = 42, horizons: tuple[int, ...] = (5, 10, 20),
-                      recenter: bool = True) -> Projection:
+                      recenter: bool = True, withdraw: float = 0.0, withdraw_from: int = 0) -> Projection:
     """Méthode 2 — rééchantillonnage historique par blocs : on tire au hasard des BLOCS de `block`
     mois consécutifs de l'historique réel du portefeuille. Les chutes extrêmes et l'enchaînement de
     mauvais mois (dépendance) observés sont conservés.
@@ -104,7 +119,7 @@ def bootstrap_project(daily_returns: pd.Series, initial: float, monthly: float, 
     idx = (starts[:, :, None] + np.arange(block)[None, None, :]) % len(m)   # blocs circulaires
     r = m[idx.reshape(n_paths, -1)[:, :n]]
     return _simulate(r, "Rééchantillonnage historique", initial, monthly, years, fee_buy, fee_annual, inflation,
-                     horizons)
+                     horizons, withdraw, withdraw_from)
 
 
 def fx_effect(rate: pd.Series, foreign_share: float, amount: float) -> pd.DataFrame:

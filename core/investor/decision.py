@@ -18,7 +18,9 @@ def build_sheet(plan: dict) -> str:
     rows = "".join(
         f"<tr><td>{h.escape(a['nom'])} ({h.escape(a['ticker'])})</td><td>{h.escape(a['classe'])}</td>"
         f"<td class=n>{fmt_pct(a['poids'])}</td><td class=n>{fmt_money(a['montant'], ccy)}</td>"
-        f"<td class=n>{a['titres']}</td></tr>" for a in plan["allocation"])
+        f"<td class=n>{a['titres']:g}</td><td class=n>{fmt_money(a['prix'], ccy) if a.get('prix') else '—'}</td>"
+        f"<td class=n>{fmt_money(a.get('frais', 0), ccy)}</td><td class=n>{fmt_money(a.get('total', 0), ccy)}</td></tr>"
+        for a in plan["allocation"])
     proj = "".join(
         f"<tr><td>{p['horizon']} ans</td><td class=n>{fmt_money(p['verse'], ccy)}</td>"
         f"<td class=n>{fmt_money(p['p10'], ccy)}</td><td class=n>{fmt_money(p['p50'], ccy)}</td>"
@@ -38,6 +40,18 @@ frais estimés : <b>{fmt_money(r['frais'], ccy)}</b></p>
 <small>Des scénarios, jamais des promesses.</small></div>"""
     demo = ('<p class=warn><b>MODE DÉMO — DONNÉES FICTIVES.</b> Ces résultats ne reflètent aucun marché réel.</p>'
             if plan.get("demo") else "")
+    comp = plan.get("compatibilite")
+    if comp:
+        bad = [c for c in comp["controles"] if c["etat"] == "echec"]
+        unk = [c for c in comp["controles"] if c["etat"] == "inconnu"]
+        compat = (f"<div class=box><b>Statut : {h.escape(comp['libelle'])}</b></div>"
+                  + (f"<p><b>Contraintes non respectées</b></p><ul>{lst([c['libelle'] + ' : ' + c['detail'] for c in bad])}</ul>" if bad else "")
+                  + (f"<p><b>Informations manquantes</b></p><ul>{lst([c['libelle'] + ' : ' + c['detail'] for c in unk])}</ul>" if unk else "")
+                  + (f"<p><b>Alternatives à comparer</b></p><ul>{lst(comp['alternatives'])}</ul>" if comp["alternatives"] else "")
+                  + f"<p><b>Conditions à vérifier avant d'investir</b></p><ul>{lst(comp['verifications'])}</ul>")
+    else:
+        compat = "<p>Statut de compatibilité non calculé (plan enregistré avant la V13).</p>"
+    version = f" · version {plan['version']}" if plan.get("version") else ""
     return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Fiche de décision</title>
 <style>body{{font-family:Inter,Arial,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#1b1b3a}}
@@ -47,15 +61,18 @@ table{{border-collapse:collapse;width:100%;font-size:14px}}td,th{{border-bottom:
 .warn{{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:10px 14px;font-size:13px}}
 small{{color:#6b7280}}</style></head><body>
 <h1>Fiche de décision d'investissement</h1><small>{h.escape(plan['date'])} · {h.escape(plan['investisseur'])} ·
-QuantInvest Pro</small>{demo}{one_page}
+QuantInvest Pro{version} · SIMULATION</small>{demo}{one_page}
+<h2>Compatibilité</h2>{compat}
 <h2>1. Décision</h2><div class=box><b>{h.escape(plan['decision'])}</b><br>Stratégie : <b>{h.escape(plan['strategie'])}</b>
 — {h.escape(plan['methode'])}</div>
-<h2>2. Profil</h2><p>Profil <b>{h.escape(plan['profil'])}</b> (score {plan['score']:.0f}/100). {h.escape(plan['profil_desc'])}</p>
+<h2>2. Profil</h2><p>Profil <b>{h.escape(plan['profil'])}</b> (score {plan['score']:.0f}/{plan.get('score_max', 100)}). {h.escape(plan['profil_desc'])}</p>
 <p>Marché : <b>{h.escape(plan['marche'])}</b> · devise : <b>{ccy}</b> · horizon : <b>{plan['horizon']} ans</b></p>
 <h2>3. Montants</h2><p>Investissement initial : <b>{fmt_money(plan['initial'], ccy)}</b> · versement mensuel :
 <b>{fmt_money(plan['mensuel'], ccy)}</b></p>
 <h2>4. Répartition</h2><table><tr><th>Actif</th><th>Classe</th><th class=n>Poids</th><th class=n>Montant</th>
-<th class=n>Titres</th></tr>{rows}</table><p>Liquidités non investies : {fmt_money(plan['reliquat'], ccy)}</p>
+<th class=n>Quantité</th><th class=n>Prix indicatif</th><th class=n>Frais</th><th class=n>Total</th></tr>{rows}</table>
+<p><small>Quantités et prix indicatifs (dernière clôture, {h.escape(str(plan.get('date_prix', '')))}) : simulation à confirmer
+auprès de votre intermédiaire.</small></p><p>Liquidités non investies : {fmt_money(plan['reliquat'], ccy)}</p>
 <h2>5. Frais estimés</h2><ul>{lst(plan['frais'])}</ul>
 <h2>6. Scénarios possibles (pas une promesse)</h2><table><tr><th>Horizon</th><th class=n>Versé</th>
 <th class=n>Défavorable (10 %)</th><th class=n>Médian</th><th class=n>Favorable (90 %)</th></tr>{proj}</table>

@@ -67,13 +67,14 @@ def strategy_takeaway(key: str, summary: pd.DataFrame) -> str:
 
 
 def results_takeaway(paid: float, median: float, unfavorable: float, prob_below: float, years: int, ccy: str) -> str:
+    """Lecture des quantiles SIMULÉS. P10 = 10 % des simulations finissent plus bas : ce n'est
+    ni une perte maximale ni une probabilité réelle, seulement un résultat conditionnel au modèle."""
     def m(x: float) -> str:
         return f"{x:,.0f}".replace(",", " ").replace("-", "−") + f" {ccy}"
-    gap = unfavorable - paid
-    tail = (f"mais 1 fois sur 10 vous auriez moins de {m(unfavorable)}, soit {m(gap)} par rapport à ce que vous avez "
-            "versé" if gap < 0 else f"et même 1 fois sur 10 vous auriez au moins {m(unfavorable)}")
-    return (f"Dans {years} ans, le scénario médian transforme vos {m(paid)} versés en {m(median)}, {tail}. "
-            f"Risque de finir sous la somme versée : {prob_below * 100:.0f} %.".replace(".0 ", " "))
+    return (f"Selon le modèle, dans {years} ans : valeur médiane {m(median)} pour {m(paid)} versés ; "
+            f"dans 10 % des simulations, moins de {m(unfavorable)}. Ce n'est pas une perte maximale : "
+            f"des résultats plus bas restent possibles. Part des simulations sous le total versé : "
+            f"{prob_below * 100:.0f} %.")
 
 
 def risk_takeaway(drawdown: float, loss_amount: float, accepted: float, ccy: str) -> str:
@@ -81,8 +82,8 @@ def risk_takeaway(drawdown: float, loss_amount: float, accepted: float, ccy: str
     if -drawdown > accepted:
         return (f"Dans le passé, ce portefeuille a déjà perdu {_pct(-drawdown)} ({amount}) : c'est plus que les "
                 f"{_pct(accepted, 0)} que vous acceptez. Ne continuez que si vous êtes sûr de ne pas vendre.")
-    return (f"La pire baisse passée ({_pct(-drawdown)}, soit {amount}) reste dans la perte que vous acceptez "
-            f"({_pct(accepted, 0)}), mais l'avenir peut faire pire.")
+    return (f"La pire baisse HISTORIQUE ({_pct(-drawdown)}, soit {amount}) reste dans la perte que vous acceptez "
+            f"({_pct(accepted, 0)}). Ce n'est pas un plafond : l'avenir peut faire pire.")
 
 
 # ---------- Alerte de concentration ----------

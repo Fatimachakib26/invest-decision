@@ -4,7 +4,7 @@ from __future__ import annotations
 import plotly.graph_objects as go
 import streamlit as st
 
-from components.investor_ui import money, pct, takeaway, words
+from components.investor_ui import money, pct, takeaway
 from config import COLORS
 from core.investor.insights import risk_level
 from core.investor.profile import PROFILES
@@ -12,13 +12,20 @@ from core.investor.projection import project
 
 # Portefeuilles fictifs (répartition par type de placement) et hypothèses fictives (rendement, volatilité)
 EXAMPLE = {
-    "conservateur": ({"Obligations": .50, "Monétaire": .25, "Actions": .20, "Or": .05}, .035, .05),
-    "modere": ({"Actions": .50, "Obligations": .35, "Or": .10, "Monétaire": .05}, .055, .10),
+    "conservateur": ({"Obligations": .55, "Monétaire": .30, "Actions": .10, "Or": .05}, .03, .04),
+    "modere": ({"Obligations": .50, "Actions": .25, "Monétaire": .20, "Or": .05}, .045, .07),
+    "equilibre": ({"Actions": .50, "Obligations": .35, "Or": .10, "Monétaire": .05}, .055, .10),
     "agressif": ({"Actions": .80, "Obligations": .10, "Or": .05, "Immobilier": .05}, .07, .16),
 }
-LOSS_TO_PROFILE = {"5 %": "conservateur", "10 %": "conservateur", "20 %": "modere", "30 % ou plus": "agressif"}
+LOSS_TO_PROFILE = {"0 %": "conservateur", "5 %": "modere", "15 %": "equilibre", "Plus de 20 %": "agressif"}
 STEPS = ["Ses réponses", "Son profil", "Sa répartition", "Ses scénarios", "Ses risques", "Sa décision"]
 FEES = (.006, .004)  # achat, annuels (fictifs)
+
+
+def _profile(loss: str, years: int) -> str:
+    """Profil fictif de Salma : d'après la perte acceptée, limité à Modéré sous 5 ans."""
+    key = LOSS_TO_PROFILE[loss]
+    return "modere" if years < 5 and key in ("equilibre", "agressif") else key
 
 
 def _go(key: str, delta: int) -> None:
@@ -34,8 +41,10 @@ def render_example(prefix: str = "ex") -> None:
     # Valeurs conservées hors des widgets (Streamlit efface la clé d'un widget qui n'est plus affiché)
     amount = st.session_state.setdefault(f"{prefix}_v_amt", 20_000)
     years = st.session_state.setdefault(f"{prefix}_v_y", 10)
-    loss = st.session_state.setdefault(f"{prefix}_v_loss", "10 %")
-    key = LOSS_TO_PROFILE[loss] if years >= 5 else "conservateur"
+    loss = st.session_state.setdefault(f"{prefix}_v_loss", "15 %")
+    if loss not in LOSS_TO_PROFILE:
+        loss = st.session_state[f"{prefix}_v_loss"] = "15 %"
+    key = _profile(loss, years)
     p = PROFILES[key]
     mix, mu, sigma = EXAMPLE[key]
     with st.container(border=True):
@@ -50,14 +59,14 @@ def render_example(prefix: str = "ex") -> None:
             loss = c3.select_slider("Quelle perte sur un an pourrait-elle supporter ?", list(LOSS_TO_PROFILE), loss,
                              key=f"{prefix}_loss")
             st.session_state.update({f"{prefix}_v_amt": amount, f"{prefix}_v_y": years, f"{prefix}_v_loss": loss})
-            key = LOSS_TO_PROFILE[loss] if years >= 5 else "conservateur"
+            key = _profile(loss, years)
             p = PROFILES[key]
             mix, mu, sigma = EXAMPLE[key]
             st.caption("Dans le vrai parcours, il y a une question par écran et un bouton « Je ne sais pas ».")
         elif i == 1:
             st.markdown(f"Avec ces réponses, le profil de Salma est **{p.nom}**.")
             st.markdown(f"- Elle accepte de perdre jusqu'à **{loss}** sur un an\n- Elle peut attendre **{years} ans**"
-                        + ("\n- Moins de 5 ans : le profil reste prudent, quel que soit le reste." if years < 5 else ""))
+                        + ("\n- Moins de 5 ans : le profil est limité à Modéré, quel que soit le reste." if years < 5 else ""))
             takeaway(f"Le profil fixe la part de placements risqués. Plus la durée est longue, plus Salma peut "
                      f"traverser des baisses (jusqu'à environ {pct(p.perte_max, 0)}).")
         elif i == 2:
@@ -68,7 +77,6 @@ def render_example(prefix: str = "ex") -> None:
             st.plotly_chart(fig, width="stretch", key=f"{prefix}_pie")
             takeaway("Son argent est réparti entre plusieurs types de placements : si l'un baisse, les autres "
                      "amortissent la chute.")
-            words("Diversification", "Risque")
         elif i == 3:
             pj = project(amount, 0, years, mu, sigma, fee_buy=FEES[0], fee_annual=FEES[1], horizons=(years,))
             r = pj.resume.loc[years]
@@ -78,13 +86,11 @@ def render_example(prefix: str = "ex") -> None:
                 col.metric(lab, money(v, "MAD"), money(v - amount, "MAD"))
             takeaway(f"Dans {years} ans, trois scénarios possibles, frais déduits "
                      f"({money(r['Frais payés (médian)'], 'MAD')}). Ce ne sont pas des promesses.")
-            words("Rendement", "Scénario")
         elif i == 4:
             st.metric("Niveau de risque", risk_level(sigma), f"variations d'environ {pct(sigma, 0)} par an",
                       delta_color="off")
             takeaway(f"Une mauvaise année, son portefeuille pourrait perdre environ {pct(p.perte_max, 0)}, soit "
                      f"{money(amount * p.perte_max, 'MAD')}. Elle doit pouvoir attendre que ça remonte sans vendre.")
-            words("Volatilité", "Baisse maximale")
         else:
             st.markdown("Salma lit son **résumé de décision** : montant investi, stratégie, niveau de risque, frais et "
                         "limites. Elle coche trois confirmations, puis télécharge sa fiche.")
