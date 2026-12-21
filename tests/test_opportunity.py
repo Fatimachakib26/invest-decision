@@ -61,3 +61,37 @@ def test_progress_and_alerts_thresholds():
     assert pa["mois"] == 11 and abs(pa["verse_prevu"] - 11100.0) < 1e-9
     kinds = " ".join(t for _, t in pa["alertes"])
     assert "Répartition" in kinds and "au-delà de la perte" in kinds and "Données" in kinds and "Incompatible" in kinds
+
+
+def test_loss_gap_flags_excess():
+    assert O.loss_gap(0.20, 0.15)["depasse"] is True
+    assert "20 %" in O.loss_gap(0.20, 0.15)["texte"] and "15 %" in O.loss_gap(0.20, 0.15)["texte"]
+    assert O.loss_gap(0.12, 0.15)["depasse"] is False
+    assert O.loss_gap(0.12, None)["depasse"] is None
+
+
+def test_demo_profile_never_exceeds_accepted_loss_when_possible():
+    from components.example import ACCEPTED, _profile
+    from core.investor.profile import PROFILES
+    for loss, acc in ACCEPTED.items():
+        p = PROFILES[_profile(loss, 10)]
+        if acc >= PROFILES["conservateur"].perte_max:
+            assert p.perte_max <= acc, (loss, p.cle)
+    assert _profile("15 %", 10) == "modere"            # 15 % acceptés → Modéré (12 %), plus Équilibré (20 %)
+
+
+def test_demo_data_quality_is_not_scored():
+    o = O.assess("A", "A", _series(), "modere", 10, "actions", "disponible", 100, demo=True)
+    assert o.sous_notes["Qualité des données"] is None
+    assert not any("fiables" in t for t in o.points_forts)
+    assert any("FICTIVES" in v for v in o.a_verifier)
+
+
+def test_four_answers_cover_profile_gains_losses_checks():
+    o = O.assess("A", "A", _series(0.0004, 0.015), "modere", 10, "actions", "simulation", 90,
+                 asset_ccy="USD", investor_ccy="MAD")
+    a = O.four_answers(o, 0.05, 10000.0, lambda v: f"{v:.0f}")
+    assert [x["question"][:8] for x in a] == ["Correspo", "Quels ga", "Quelles ", "Que véri"]
+    assert a[2]["etat"] == "alerte"                    # pire baisse > 5 % acceptés
+    assert "8 fois sur 10" in a[1]["detail"]
+    assert o.etranger

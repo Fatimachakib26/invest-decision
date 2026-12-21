@@ -72,7 +72,16 @@ def metrics(prices: pd.Series) -> dict:
             "Baisse maximale": float((s / s.cummax() - 1).min()),
             "Régularité": float((monthly > 0).mean()) if len(monthly) >= 6 else np.nan,
             "Perf. 1 an": float(s.iloc[-1] / s.iloc[-min(PPY, len(s))] - 1),
-            "debut": s.index[0], "fin": s.index[-1]}
+            **_one_year(s), "debut": s.index[0], "fin": s.index[-1]}
+
+
+def _one_year(s: pd.Series) -> dict:
+    """Gains et pertes sur 1 an observés dans le passé (fenêtres glissantes de 252 séances)."""
+    if len(s) < PPY + 60:
+        return {}
+    r1 = (s / s.shift(PPY) - 1).dropna()
+    return {"1 an défavorable": float(r1.quantile(.10)), "1 an médian": float(r1.median()),
+            "1 an favorable": float(r1.quantile(.90)), "1 an pire": float(r1.min()), "1 an fenetres": int(len(r1))}
 
 
 @dataclass
@@ -91,21 +100,26 @@ class Opportunity:
     mesures: dict = field(default_factory=dict)
     manquantes: list = field(default_factory=list)
     acces: str = ""
+    demo: bool = False
+    etranger: bool = False
 
 
 def assess(asset_id: str, nom: str, prices: pd.Series, profile: str, horizon: int | None, classe: str,
            acces: str, quality: int, pe: float | None = None, loss_accepted: float | None = None,
-           asset_ccy: str | None = None, investor_ccy: str | None = None, type_: str = "") -> Opportunity:
+           asset_ccy: str | None = None, investor_ccy: str | None = None, type_: str = "",
+           demo: bool = False) -> Opportunity:
     p = PROFILES[profile]
     m = metrics(prices)
     raw = {k: m.get(k, np.nan) for k in ("Rendement", "Risque", "Baisse maximale", "Régularité")}
     raw["Valorisation"] = pe if (pe is not None and pe > 0) else np.nan
-    raw["Qualité des données"] = float(quality)
+    # En mode démo, les cours sont fictifs : la qualité des données n'a pas de sens et n'est pas notée.
+    raw["Qualité des données"] = np.nan if demo else float(quality)
     subs = {k: (None if raw[k] is None or np.isnan(raw[k]) else round(_scale(raw[k], *SCALES[k][:2])))
             for k in SCALES}
     w = WEIGHTS[profile]
     avail = {k: v for k, v in subs.items() if v is not None}
-    missing = [k for k in SCALES if subs[k] is None and not (k == "Valorisation" and type_ != "Action")]
+    missing = [k for k in SCALES if subs[k] is None and not (k == "Valorisation" and type_ != "Action")
+               and not (k == "Qualité des données" and demo)]
     core = [k for k in ("Rendement", "Risque", "Baisse maximale") if k in avail]
     score = (sum(avail[k] * w[k] for k in avail) / sum(w[k] for k in avail)) if len(core) == 3 else None
 
@@ -164,6 +178,8 @@ def assess(asset_id: str, nom: str, prices: pd.Series, profile: str, horizon: in
     watch.append("Incertitude sur les rendements futurs : le passé ne garantit pas l'avenir")
 
     verify = []
+    if demo:
+        verify.append("Données FICTIVES (mode démo) : chiffres illustratifs, à refaire avec les cours réels")
     if acces not in ("disponible", "hypothese"):
         verify.append("Possibilité d'acheter ce placement auprès de votre banque ou de votre courtier")
     if asset_ccy and investor_ccy and asset_ccy != investor_ccy:
@@ -175,7 +191,8 @@ def assess(asset_id: str, nom: str, prices: pd.Series, profile: str, horizon: in
         verify.append("Hypothèse de calcul : choisir un produit réel (ex. OPCVM monétaire) et vérifier son rendement")
 
     return Opportunity(asset_id, nom, None if score is None else round(score), subs, risk_label(vol), round(compat),
-                       checks, evaluation, strong, watch, verify, m, missing, acces)
+                       checks, evaluation, strong, watch, verify, m, missing, acces, demo,
+                       bool(asset_ccy and investor_ccy and asset_ccy != investor_ccy) or acces == "simulation")
 
 
 def profile_summary(profile: str, points: int | None, horizon: int | None, initial: float, monthly: float,
@@ -200,7 +217,7 @@ def profile_summary(profile: str, points: int | None, horizon: int | None, initi
 
 
 def assess_records(records, prices: pd.DataFrame, profile: str, horizon: int | None, loss_accepted: float | None,
-                   investor_ccy: str, quality_fn) -> list[Opportunity]:
+                   investor_ccy: str, quality_fn, demo: bool = False) -> list[Opportunity]:
     """Synthèse de chaque fiche (AssetRecord) disposant d'une série de cours."""
     out = []
     for r in records:
@@ -208,7 +225,7 @@ def assess_records(records, prices: pd.DataFrame, profile: str, horizon: int | N
             continue
         s = prices[r.id]
         out.append(assess(r.id, r.nom, s, profile, horizon, r.classe, r.acces, quality_fn(s)["score"],
-                          None, loss_accepted, r.devise, investor_ccy, r.type))
+                          None, loss_accepted, r.devise, investor_ccy, r.type, demo))
     return out
 
 
@@ -229,3 +246,58 @@ def decision_points(compat: dict, plan: dict) -> dict:
     risques = [f"{c['libelle']} : {c['detail']}" for c in bad] + list(plan.get("risques", []))[:3]
     verifier = [f"{c['libelle']} : {c['detail']}" for c in unk] + list(compat.get("verifications", []))
     return {"forts": forts, "risques": risques[:6], "verifier": verifier[:6]}
+
+
+def loss_gap(potential: float | None, accepted: float | None) -> dict:
+    """Compare une perte possible (positive, ex. 0.20) à la perte acceptée par l'utilisateur."""
+    if potential is None or accepted is None or np.isnan(potential):
+        return {"etat": "inconnu", "depasse": None, "texte": "Perte acceptée non renseignée : faites le questionnaire."}
+    if potential > accepted + 1e-9:
+        return {"etat": "depasse", "depasse": True,
+                "texte": f"Perte possible {_p(potential, 0)} > perte que vous acceptez {_p(accepted, 0)} "
+                         f"(dépassement de {_p(potential - accepted, 0)})"}
+    return {"etat": "ok", "depasse": False,
+            "texte": f"Perte possible {_p(potential, 0)} ≤ perte que vous acceptez {_p(accepted, 0)}"}
+
+
+def four_answers(o: "Opportunity", accepted: float | None, amount: float | None, money_fmt) -> list[dict]:
+    """Les 4 questions de l'investisseur : profil, gains possibles, pertes possibles, à vérifier."""
+    m = o.mesures
+    out = []
+    verdict = "Oui" if o.compatibilite >= 80 else "En partie" if o.compatibilite >= 50 else "Non"
+    worst = min(o.controles[:3], key=lambda c: c[1] / c[2]) if o.controles else None
+    out.append({"question": "Correspond-il à mon profil ?", "reponse": f"{verdict} ({o.compatibilite} %)",
+                "etat": {"Oui": "ok", "En partie": "attention", "Non": "alerte"}[verdict],
+                "detail": "" if verdict == "Oui" or worst is None else f"Point bloquant : {worst[0].lower()} ({worst[3]})."})
+    if "1 an médian" in m:
+        amt = (f" Sur {money_fmt(amount)} : de {money_fmt(amount * m['1 an défavorable'])} à "
+               f"{money_fmt(amount * m['1 an favorable'])}.") if amount else ""
+        out.append({"question": "Quels gains possibles ?", "reponse": f"{_p(m['1 an médian'], 0)} sur 1 an (médiane)",
+                    "etat": "info", "detail": f"Dans le passé, 8 fois sur 10 entre {_p(m['1 an défavorable'], 0)} et "
+                                              f"{_p(m['1 an favorable'], 0)} sur 1 an.{amt} Pas une promesse."})
+    else:
+        out.append({"question": "Quels gains possibles ?", "reponse": "Historique trop court", "etat": "inconnu",
+                    "detail": "Moins de 15 mois de cours : impossible d'estimer sans inventer."})
+    dd = -m["Baisse maximale"] if "Baisse maximale" in m else None
+    gap = loss_gap(dd, accepted)
+    amt = f" Sur {money_fmt(amount)}, cela ferait {money_fmt(amount * dd)}." if (amount and dd is not None) else ""
+    out.append({"question": "Quelles pertes possibles ?",
+                "reponse": "—" if dd is None else f"jusqu'à −{_p(dd, 0)} (pire baisse passée)",
+                "etat": {"depasse": "alerte", "ok": "ok", "inconnu": "attention"}[gap["etat"]],
+                "detail": gap["texte"] + "." + amt + " L'avenir peut faire pire."})
+    out.append({"question": "Que vérifier avant de décider ?", "reponse": f"{len(o.a_verifier)} point(s)",
+                "etat": "attention" if o.a_verifier else "ok", "detail": " · ".join(o.a_verifier[:3])})
+    return out
+
+
+def market_note(code: str, ccy: str, residence: str = "MA") -> str:
+    """Explique la différence entre marché, devise d'affichage et accès aux placements étrangers."""
+    where = "au Maroc" if residence == "MA" else "hors du Maroc"
+    if code == "MA":
+        return (f"**Marché Maroc** : placements proposés à un investisseur résidant {where}. **Devise {ccy}** : "
+                "seulement la devise d'affichage des montants (les cours étrangers sont convertis). Les fonds cotés à "
+                "l'étranger (ETF en USD) ne s'achètent pas librement depuis le Maroc (Office des Changes) : ils sont "
+                "marqués « accès non confirmé » et leurs résultats restent des **simulations**.")
+    return (f"**Marché international** : ETF et actions cotés hors du Maroc. **Devise {ccy}** : devise d'affichage. "
+            + ("Résident au Maroc : l'achat dépend des règles de l'Office des Changes, à vérifier avec votre banque."
+               if residence == "MA" else "Vérifiez l'accès auprès de votre courtier."))

@@ -6,8 +6,8 @@ import html as h
 import pandas as pd
 import streamlit as st
 
-from components.investor_ui import disclaimer, html, page_header, pct
-from components.opportunity_ui import context
+from components.investor_ui import disclaimer, html, money, page_header, pct
+from components.opportunity_ui import context, next_actions
 from core.investor import opportunity as O
 from core.investor.profile import PROFILES
 
@@ -24,8 +24,13 @@ if not opps:
 # Classement : compatibilité puis score
 order = sorted(opps, key=lambda i: (getattr(opps[i], "acces", "") == "hypothese", -(opps[i].compatibilite or 0),
                                     -(opps[i].score or 0)))   # hypothèses de calcul en dernier
+if st.session_state.get("dh_pick") not in order:
+    st.session_state.pop("dh_pick", None)
 pick = st.selectbox("Placement à analyser", order, format_func=lambda i: f"{i} · {opps[i].nom}", key="dh_pick")
 o = opps[pick]
+if o.etranger:
+    st.caption(f"🌐 **Placement étranger** ({o.nom}) : accès depuis votre pays à confirmer avec votre banque ; "
+               "résultats présentés en **simulation**.")
 
 EVAL_COLOR = {"Intéressante à étudier": "#34d399", "À approfondir": "#fbbf24", "Peu adaptée à votre profil": "#f87171",
               "Non évaluable": "#94a3b8"}
@@ -40,9 +45,25 @@ def card(label: str, value: str, color: str = "#e5e7eb", sub: str = "") -> str:
             f'<div style="font-size:13px;opacity:.7">{sub}</div></div>')
 
 
+# ------------------------------------------------------------------ Les 4 réponses
+ICON = {"ok": "✅", "attention": "🟠", "alerte": "⛔", "info": "📈", "inconnu": "❔"}
+BORDER = {"ok": "#34d399", "attention": "#fbbf24", "alerte": "#f87171", "info": "#818cf8", "inconnu": "#94a3b8"}
+answers = O.four_answers(o, ctx["loss"], ctx["amount"], lambda v: money(v, ctx["ccy"]))
+loss_ans = answers[2]
+if loss_ans["etat"] == "alerte":
+    st.error(f"**{loss_ans['detail']}** Ce placement seul pourrait vous faire perdre plus que ce que vous acceptez.",
+             icon="⛔")
+html('<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:6px 0 16px">'
+     + "".join(f'<div style="border:1px solid rgba(148,163,184,.25);border-left:5px solid {BORDER[a["etat"]]};'
+               f'border-radius:12px;padding:14px 16px;background:rgba(255,255,255,.03)">'
+               f'<div style="font-size:13px;opacity:.75">{h.escape(a["question"])}</div>'
+               f'<div style="font-size:21px;font-weight:800;margin:4px 0">{ICON[a["etat"]]} {h.escape(a["reponse"])}</div>'
+               f'<div style="font-size:13px;opacity:.85;line-height:1.4">{h.escape(a["detail"])}</div></div>'
+               for a in answers) + "</div>")
+
 score = "—" if o.score is None else f"{o.score}/100"
 html('<div style="display:flex;gap:12px;flex-wrap:wrap;margin:8px 0 14px">'
-     + card("Score global", score, "#a5b4fc", "qualité historique du placement")
+     + card("Score global", score, "#a5b4fc", "cours fictifs (démo)" if o.demo else "qualité historique du placement")
      + card("Niveau de risque", o.niveau_risque, RISK_COLOR[o.niveau_risque],
             f"volatilité {pct(o.mesures['Risque'])}" if "Risque" in o.mesures else "")
      + card("Compatibilité avec le profil", f"{o.compatibilite} %",
@@ -63,6 +84,7 @@ with c3:
     st.markdown("\n".join(f"- {t}" for t in o.a_verifier))
 st.caption("La compatibilité porte sur ce placement **seul**. Dans un portefeuille diversifié, une petite part d'un "
            "placement plus risqué peut rester cohérente avec votre profil : voir « Ma stratégie ».")
+next_actions(pick, order, "synthese")
 
 with st.expander("📊 Détail du score global (sous-notes et barèmes)"):
     w = O.WEIGHTS[ctx["profile"]]
