@@ -9,6 +9,7 @@ from config import COLORS
 from core.investor.insights import risk_level
 from core.investor.profile import PROFILES
 from core.investor.projection import project
+from core.investor.opportunity import loss_gap
 
 # Portefeuilles fictifs (répartition par type de placement) et hypothèses fictives (rendement, volatilité)
 EXAMPLE = {
@@ -17,15 +18,29 @@ EXAMPLE = {
     "equilibre": ({"Actions": .50, "Obligations": .35, "Or": .10, "Monétaire": .05}, .055, .10),
     "agressif": ({"Actions": .80, "Obligations": .10, "Or": .05, "Immobilier": .05}, .07, .16),
 }
-LOSS_TO_PROFILE = {"0 %": "conservateur", "5 %": "modere", "15 %": "equilibre", "Plus de 20 %": "agressif"}
 STEPS = ["Ses réponses", "Son profil", "Sa répartition", "Ses scénarios", "Ses risques", "Sa décision"]
 FEES = (.006, .004)  # achat, annuels (fictifs)
 
 
+ACCEPTED = {"0 %": 0.0, "5 %": 0.05, "15 %": 0.15, "Plus de 20 %": 0.35}
+
+
 def _profile(loss: str, years: int) -> str:
-    """Profil fictif de Salma : d'après la perte acceptée, limité à Modéré sous 5 ans."""
-    key = LOSS_TO_PROFILE[loss]
+    """Profil fictif de Salma : le plus dynamique dont la baisse possible RESTE dans la perte acceptée
+    (sinon le plus prudent, avec alerte), limité à Modéré sous 5 ans."""
+    ok = [k for k in ("conservateur", "modere", "equilibre", "agressif") if PROFILES[k].perte_max <= ACCEPTED[loss]]
+    key = ok[-1] if ok else "conservateur"
     return "modere" if years < 5 and key in ("equilibre", "agressif") else key
+
+
+def _loss_check(loss: str, p) -> None:
+    gap = loss_gap(p.perte_max, ACCEPTED[loss]) if loss != "Plus de 20 %" else loss_gap(p.perte_max, 0.35)
+    if gap["depasse"]:
+        st.error(f"{gap['texte']}. Même le profil le plus prudent peut baisser de {pct(p.perte_max, 0)} : "
+                 "la part que Salma ne peut pas risquer doit rester sur un compte ou un dépôt sans risque.", icon="⛔")
+    else:
+        st.success(f"✅ Cohérent : baisse possible du profil {pct(p.perte_max, 0)} ≤ perte acceptée "
+                   f"{'plus de 20 %' if loss == 'Plus de 20 %' else loss}.")
 
 
 def _go(key: str, delta: int) -> None:
@@ -42,7 +57,7 @@ def render_example(prefix: str = "ex") -> None:
     amount = st.session_state.setdefault(f"{prefix}_v_amt", 20_000)
     years = st.session_state.setdefault(f"{prefix}_v_y", 10)
     loss = st.session_state.setdefault(f"{prefix}_v_loss", "15 %")
-    if loss not in LOSS_TO_PROFILE:
+    if loss not in ACCEPTED:
         loss = st.session_state[f"{prefix}_v_loss"] = "15 %"
     key = _profile(loss, years)
     p = PROFILES[key]
@@ -56,7 +71,7 @@ def render_example(prefix: str = "ex") -> None:
                              format_func=lambda v: money(v, "MAD"), key=f"{prefix}_amt")
             years = c2.select_slider("Pendant combien de temps ?", [3, 5, 8, 10, 15, 20], years,
                              format_func=lambda v: f"{v} ans", key=f"{prefix}_y")
-            loss = c3.select_slider("Quelle perte sur un an pourrait-elle supporter ?", list(LOSS_TO_PROFILE), loss,
+            loss = c3.select_slider("Quelle perte sur un an pourrait-elle supporter ?", list(ACCEPTED), loss,
                              key=f"{prefix}_loss")
             st.session_state.update({f"{prefix}_v_amt": amount, f"{prefix}_v_y": years, f"{prefix}_v_loss": loss})
             key = _profile(loss, years)
@@ -67,8 +82,9 @@ def render_example(prefix: str = "ex") -> None:
             st.markdown(f"Avec ces réponses, le profil de Salma est **{p.nom}**.")
             st.markdown(f"- Elle accepte de perdre jusqu'à **{loss}** sur un an\n- Elle peut attendre **{years} ans**"
                         + ("\n- Moins de 5 ans : le profil est limité à Modéré, quel que soit le reste." if years < 5 else ""))
-            takeaway(f"Le profil fixe la part de placements risqués. Plus la durée est longue, plus Salma peut "
-                     f"traverser des baisses (jusqu'à environ {pct(p.perte_max, 0)}).")
+            _loss_check(loss, p)
+            takeaway(f"Le profil retenu est le plus dynamique dont la baisse possible (environ {pct(p.perte_max, 0)}) "
+                     "reste dans la perte acceptée par Salma.")
         elif i == 2:
             fig = go.Figure(go.Pie(labels=list(mix), values=list(mix.values()), hole=.6, sort=False,
                                    marker=dict(colors=[COLORS["violet2"], COLORS["blue"], COLORS["amber"],
@@ -89,6 +105,7 @@ def render_example(prefix: str = "ex") -> None:
         elif i == 4:
             st.metric("Niveau de risque", risk_level(sigma), f"variations d'environ {pct(sigma, 0)} par an",
                       delta_color="off")
+            _loss_check(loss, p)
             takeaway(f"Une mauvaise année, son portefeuille pourrait perdre environ {pct(p.perte_max, 0)}, soit "
                      f"{money(amount * p.perte_max, 'MAD')}. Elle doit pouvoir attendre que ça remonte sans vendre.")
         else:

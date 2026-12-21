@@ -363,3 +363,14 @@ Le moteur quantitatif est inchangé ; seules la présentation et l'exploitation 
 - **Compatibilité %** : volatilité (30 pts), pire baisse face à la perte acceptée (30), horizon face à la durée conseillée de la classe (20), accès (10), historique (10).
 - **Évaluation** : « Intéressante à étudier » si score ≥ 70 et compatibilité ≥ 80 % ; « Peu adaptée » si compatibilité < 50 % ; « Non évaluable » si moins d'un an de données ; sinon « À approfondir ». Jamais « acheter » ni « vendre ».
 - Tests : `tests/test_opportunity.py` (6 tests) ; 215 tests au total.
+
+## Corrections après test utilisateur (simplicité et cohérence)
+| Priorité | Correction |
+|---|---|
+| Critique | Perte possible comparée à la perte acceptée partout (`opportunity.loss_gap`) : alerte rouge dans la démo, la page profil, la synthèse et le comparateur. Démo de Salma : le profil retenu est désormais le plus dynamique dont la baisse possible reste dans la perte acceptée (15 % → Modéré, 12 %), au lieu d'Équilibré (20 %). |
+| Critique | Mode démo : bandeau « cours FICTIFS », qualité des données non notée (plus de « Données fiables 100/100 »), point à vérifier explicite. |
+| Importante | Marché, devise et accès expliqués (`opportunity.market_note`) à l'étape 1, dans Placements, Synthèse et Comparateur ; badge « placement étranger : accès à confirmer, simulation ». |
+| Importante | Comparateur : tableau « L'essentiel » (profil, gains possibles, pertes possibles, à vérifier) ; scores, sous-notes et graphiques dans « Indicateurs avancés ». |
+| Importante | « Et maintenant ? » après chaque synthèse (Synthèse, Comparateur, Décision) : Comparer, Simuler, Approfondir (placement présélectionné). |
+
+Synthèse : 4 cartes répondant aux 4 questions de l'investisseur. Gains possibles = rendements sur 1 an glissant observés (8 fois sur 10 entre le 10e et le 90e centile, médiane) ; pertes possibles = pire baisse historique. Historique, jamais une promesse. 219 tests.

@@ -10,6 +10,7 @@ from core.investor import providers as P
 from core.investor.accounts import Accounts
 from core.investor.insights import SECTORS, risk_level
 from core.investor.markets import CLASSES, MARKETS
+from core.investor.opportunity import market_note
 
 page_header("Placements", "Rechercher, filtrer et comparer. Les notes sont des outils de comparaison, "
             "jamais des ordres.", "Explorer")
@@ -20,6 +21,10 @@ residence = inv.get("residence", "MA")
 MKT = {"Maroc · MAD": ("MA", "MAD"), "International · USD": ("INT", "USD")}
 default = next((k for k, v in MKT.items() if v[0] == inv.get("market", "MA")), "Maroc · MAD")
 code, ccy = MKT[st.segmented_control("Marché", list(MKT), default=default, key="ex_mkt") or default]
+DEMO = bool(st.session_state.get("demo"))
+st.caption("🌍 " + market_note(code, ccy, residence))
+if DEMO:
+    st.warning("**Mode démo : cours FICTIFS.** La qualité des données n'est pas notée.", icon="🧪")
 m = MARKETS[code]
 d = load_market(code, ccy)
 prices = d["prix"] if d is not None else pd.DataFrame()
@@ -75,9 +80,11 @@ for r in records:
                  "Liquidité": {"Action": "Quotidienne (bourse)", "ETF": "Quotidienne (bourse)", "Hypothèse": "—"}
                  .get(r.type, r.caracteristiques.get("liquidite") or "inconnue"),
                  "Frais": str(fees) if fees not in (None, "") else "non renseignés",
-                 "Accès": P.ACCESS[r.acces], "Qualité des données": q["score"], "Source": r.source, "Date": r.date})
+                 "Accès": P.ACCESS[r.acces], "Qualité des données": 0 if DEMO else q["score"], "Source": r.source, "Date": r.date})
 df = pd.DataFrame(rows)
 
+if st.session_state.pop("ex_tab_hint", None) and st.session_state.get("ex_pick"):
+    st.info(f"**{st.session_state['ex_pick']}** est présélectionné : ouvrez l'onglet « Fiche détaillée ».", icon="🔍")
 tab_s, tab_w, tab_f, tab_i = st.tabs(["Recherche", "Ma liste de surveillance", "Fiche détaillée", "Importer des données vérifiées"])
 with tab_s:
     q = st.text_input("Rechercher (nom ou code)", placeholder="ex. or, SPY, obligations")
@@ -134,7 +141,10 @@ with tab_w:
         st.caption("Invité : la liste n'est conservée que pendant la session.")
 
 with tab_f:
-    pick = st.selectbox("Placement", list(df["id"]), format_func=lambda i: f"{i} · {df.set_index('id').at[i, 'Nom']}")
+    if st.session_state.get("ex_pick") not in list(df["id"]):
+        st.session_state.pop("ex_pick", None)
+    pick = st.selectbox("Placement", list(df["id"]), format_func=lambda i: f"{i} · {df.set_index('id').at[i, 'Nom']}",
+                        key="ex_pick")
     rec = next(r for r in records if r.id == pick)
     row = df.set_index("id").loc[pick]
     c1, c2 = st.columns([1.2, 1])
@@ -158,7 +168,8 @@ with tab_f:
             row["Volatilité"]) else "inconnue"))
         k2.metric("Pire baisse", pct(row["Pire baisse"]) if pd.notna(row["Pire baisse"]) else "—")
         k1.metric("Perf. 1 an", pct(row["Perf. 1 an"], 1, True) if pd.notna(row["Perf. 1 an"]) else "—")
-        k2.metric("Qualité des données", "Calculée" if rec.type == "Hypothèse" else f"{row['Qualité des données']}/100")
+        k2.metric("Qualité des données", "Fictives (démo)" if DEMO else "Calculée" if rec.type == "Hypothèse"
+                  else f"{row['Qualité des données']}/100")
     series = prices[pick] if pick in prices.columns else (imported[pick][0] if pick in imported else None)
     if series is not None and series.notna().any():
         st.line_chart(series.dropna(), height=240)

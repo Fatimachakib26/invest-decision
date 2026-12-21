@@ -25,7 +25,8 @@ from core.investor.demo import DEMO_PE, demo_prices
 from core.investor.feedback import save_feedback
 from core.investor.insights import (SECTOR_LIMIT, SECTORS, SINGLE_LIMIT, concentration_alerts, drop_scenarios, fee_impact,
                                     fee_takeaway, results_takeaway, risk_level, risk_takeaway, strategy_takeaway)
-from core.investor.opportunity import decision_points, profile_summary
+from components.opportunity_ui import next_actions
+from core.investor.opportunity import decision_points, loss_gap, market_note, profile_summary
 from core.investor.profile import (ACCEPTED_LOSS, DONT_KNOW, LIMITS, MAX_POINTS, MIN_POINTS, ORDER, PROFILES, QUESTIONS,
                                    coherence_alerts, compute_profile, horizon_answer, influence)
 from core.investor.projection import bootstrap_project, fx_effect, one_year_scenarios, project, risk_report
@@ -295,6 +296,7 @@ def step_market() -> None:
     cur = inv.get("currency") if inv.get("currency") in devs else devs[0]
     inv["currency"] = st.selectbox("Devise d'affichage", devs, index=devs.index(cur),
                                    help="Tous les montants, prix et frais seront convertis dans cette devise.")
+    st.info(market_note(m.code, inv["currency"], res), icon="🌍")
     f = fees()
     c1, c2, c3 = st.columns(3)
     with c1:
@@ -518,6 +520,16 @@ def step_profile() -> None:
                     f"({money(inv.get('initial', 0) * p0.perte_max, ccy())})\n"
                     f"- Durée conseillée : {p0.horizon_conseille} ans minimum")
     loss_ok = ACCEPTED_LOSS[answers["perte"]] if "perte" in answers else None
+    gap = loss_gap(p0.perte_max, loss_ok)
+    if gap["depasse"]:
+        st.error(f"**{gap['texte']}.** Un profil {p0.nom} peut baisser de {pct(p0.perte_max, 0)} une mauvaise année"
+                 + (f" ({money(float(inv.get('initial', 0) or 0) * p0.perte_max, ccy())})" if inv.get("initial") else "")
+                 + (". Même ce profil, le plus prudent, peut baisser : gardez la part que vous ne pouvez pas risquer "
+                    "sur un compte ou un dépôt sans risque, ou revoyez votre réponse." if retained == "conservateur" else
+                    ". Choisissez un profil plus prudent ci-dessous, revoyez votre réponse, ou gardez une partie "
+                    "de l'argent sans risque."), icon="⛔")
+    elif gap["depasse"] is False:
+        st.success(f"✅ Cohérent : {gap['texte']}.")
     with st.container(border=True):
         st.markdown("#### 🧾 Votre synthèse personnalisée")
         st.markdown("\n".join(f"- {t}" for t in profile_summary(
@@ -1225,6 +1237,9 @@ def step_decision() -> None:
         d1.markdown("**✅ Points forts**\n" + ("\n".join(f"- {x}" for x in pts["forts"]) or "- —"))
         d2.markdown("**⚠️ Risques**\n" + ("\n".join(f"- {x}" for x in pts["risques"]) or "- —"))
         d3.markdown("**🔎 Points à vérifier**\n" + ("\n".join(f"- {x}" for x in pts["verifier"]) or "- —"))
+        top = sorted(plan["poids"], key=lambda k_: -plan["poids"][k_])
+        if top:
+            next_actions(top[0], top, "decision")
     with st.container(border=True):
         st.markdown(f"#### {SUIT_ICONS[comp['statut']]} Compatibilité : {comp['libelle']}")
         bad = [x for x in comp["controles"] if x["etat"] == "echec"]
