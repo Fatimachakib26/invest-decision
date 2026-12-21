@@ -56,6 +56,7 @@ Détail complet : [`docs/V13_JOURNAL.md`](docs/V13_JOURNAL.md). Guide pas à pas
 | Plan d'achat | Quantités entières ou fractionnaires, frais fixes et proportionnels, budget jamais dépassé, reliquat en liquidités |
 | Placements | Recherche et filtres (type, classe, devise, secteur, risque, liquidité, frais, accès, qualité des données), fiches, liste de surveillance, import de cours vérifiés (Bourse de Casablanca) et de catalogues d'OPCVM sourcés |
 | Tests historiques | Les actions sont resélectionnées à chaque date avec les seules données passées ; biais du survivant signalé |
+| Aide à la décision | Synthèse de l'opportunité (score global /100, risque, compatibilité %, évaluation, points forts / vigilance / à vérifier), comparateur multi-placements, scénarios pessimiste / intermédiaire / optimiste, progression vers l'objectif et alertes |
 | Stockage | Comptes en SQLite (`data/users/accounts.db`), migration automatique de l'ancien `users.json` |
 | Performance | Pages affichées en 0,3 à 0,8 s (mode démo, mesuré avec Playwright) ; recalcul du simulateur ≈ 0,25 s |
 
@@ -219,7 +220,7 @@ QuantInvest_Pro/
 ├── core/investor/         Parcours investisseur : marchés, profil, stratégies, projection, comptes, fiche
 ├── views/                 Les pages (affichage uniquement) ; views/investor/ : connexion, parcours, suivi
 ├── assets/                Feuille de style, logo
-└── tests/                 209 tests (pytest), dont 42 pour la V13
+└── tests/                 215 tests (pytest)
 ```
 
 ---

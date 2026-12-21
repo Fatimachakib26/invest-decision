@@ -25,6 +25,7 @@ from core.investor.demo import DEMO_PE, demo_prices
 from core.investor.feedback import save_feedback
 from core.investor.insights import (SECTOR_LIMIT, SECTORS, SINGLE_LIMIT, concentration_alerts, drop_scenarios, fee_impact,
                                     fee_takeaway, results_takeaway, risk_level, risk_takeaway, strategy_takeaway)
+from core.investor.opportunity import decision_points, profile_summary
 from core.investor.profile import (ACCEPTED_LOSS, DONT_KNOW, LIMITS, MAX_POINTS, MIN_POINTS, ORDER, PROFILES, QUESTIONS,
                                    coherence_alerts, compute_profile, horizon_answer, influence)
 from core.investor.projection import bootstrap_project, fx_effect, one_year_scenarios, project, risk_report
@@ -40,7 +41,7 @@ STAGES = [("Ma situation et mon objectif", [0, 1]), ("Mes possibilités", [2, 3]
           ("Comparer et simuler", [4, 5, 6]), ("Ma décision", [7])]
 Q = {k: (q, opts) for k, q, opts in QUESTIONS}
 # Parcours court : une seule question par écran ; les 4 essentielles d'abord
-SCREENS = ["initial", "duree", "perte", "monthly", "reaction", "objectif", "part", "connaissance"]
+SCREENS = ["initial", "duree", "perte", "reaction", "objectif", "part", "connaissance"]   # montants sur un seul écran
 CLASS_COLORS = {"actions": COLORS["violet2"], "obligations": COLORS["blue"], "or": COLORS["amber"],
                 "immobilier": COLORS["pink"], "monetaire": COLORS["cyan"]}
 DEFAULT_MONTHLY = {"conservateur": 500, "modere": 800, "equilibre": 1000, "agressif": 1500}  # en MAD (÷ 10 en USD/EUR)
@@ -395,7 +396,9 @@ def _init(widget_key: str, value) -> None:
 
 
 def _use_prudent(key: str, value) -> None:
-    if key in ("initial", "monthly", "duree"):
+    if key == "initial" and isinstance(value, tuple):
+        st.session_state["w_initial"], st.session_state["w_monthly"] = value
+    elif key in ("initial", "monthly", "duree"):
         st.session_state[f"w_{key}"] = value
     else:
         inv.setdefault("answers", {})[key] = value
@@ -412,13 +415,18 @@ def step_questions() -> None:
     st.progress((i + 1) / len(SCREENS), text=f"Question {i + 1} sur {len(SCREENS)}")
     prudent, explain, answered = None, "", True
     if key == "initial":
-        st.markdown("### 💰 Combien voulez-vous investir au départ ?")
+        st.markdown("### 💰 Combien voulez-vous investir ?")
+        a1, a2 = st.columns(2)
         _init("w_initial", float(inv.get("initial", 50_000 if k == 10 else 5_000)))
-        inv["initial"] = st.number_input(f"Montant en {c}", min_value=0.0, step=1000.0 * k / 10, format="%.0f",
-                                         key="w_initial")
+        inv["initial"] = a1.number_input(f"Montant en {c}", min_value=0.0, step=1000.0 * k / 10, format="%.0f",
+                                         key="w_initial", help="Somme placée au départ")
+        _init("w_monthly", float(inv.get("monthly", 500 * k / 10)))
+        inv["monthly"] = a2.number_input(f"Versement mensuel en {c}", min_value=0.0, step=100.0 * k / 10,
+                                         format="%.0f", key="w_monthly", help="Ajout chaque mois (0 si aucun)")
         explain = ("N'investissez que l'argent dont vous n'aurez pas besoin pendant plusieurs années, après avoir "
-                   "gardé 3 à 6 mois de dépenses de côté. Un premier montant modeste permet d'apprendre.")
-        prudent = 10_000.0 * k / 10
+                   "gardé 3 à 6 mois de dépenses de côté. Choisissez un versement mensuel que vous pourrez "
+                   "maintenir même en cas d'imprévu.")
+        prudent = (10_000.0 * k / 10, 300.0 * k / 10)
         answered = inv["initial"] > 0 or inv.get("monthly", 0) > 0
     elif key == "monthly":
         st.markdown("### 📅 Combien pouvez-vous ajouter chaque mois ?")
@@ -454,7 +462,8 @@ def step_questions() -> None:
         with st.container(border=True):
             st.markdown(f"💡 {explain}")
             if prudent is not None:
-                label = (money(prudent, c) if key in ("initial", "monthly") else f"{prudent} ans" if key == "duree"
+                label = (f"{money(prudent[0], c)} au départ et {money(prudent[1], c)} par mois" if key == "initial"
+                         else money(prudent, c) if key == "monthly" else f"{prudent} ans" if key == "duree"
                          else f"« {Q[key][1][prudent][0]} »")
                 st.markdown(f"Réponse **prudente** possible : **{label}**. C'est à vous de décider.")
                 st.button("Utiliser cette réponse prudente", key=f"use_{key}", on_click=_use_prudent,
@@ -508,13 +517,20 @@ def step_profile() -> None:
         st.markdown(f"{p0.description}\n\n- Baisse possible : jusqu'à **{pct(p0.perte_max, 0)}** "
                     f"({money(inv.get('initial', 0) * p0.perte_max, ccy())})\n"
                     f"- Durée conseillée : {p0.horizon_conseille} ans minimum")
+    loss_ok = ACCEPTED_LOSS[answers["perte"]] if "perte" in answers else None
+    with st.container(border=True):
+        st.markdown("#### 🧾 Votre synthèse personnalisée")
+        st.markdown("\n".join(f"- {t}" for t in profile_summary(
+            retained, res.points, inv.get("horizon"), float(inv.get("initial", 0) or 0),
+            float(inv.get("monthly", 0) or 0), loss_ok, retained if retained != res.profil else None,
+            lambda v: money(v, ccy()))))
     for msg in res.plafonds + cap.raisons:
         st.warning(msg, icon="🛡️")
     if cap.manquantes:
         st.caption("Capacité non vérifiée faute de : " + ", ".join(cap.manquantes) + " (étape 1, « Ma situation »).")
     infl = influence(res)
     with st.expander("✏️ Corriger une réponse"):
-        labels = {s_: ("Montant de départ" if s_ == "initial" else "Versement mensuel" if s_ == "monthly"
+        labels = {s_: ("Montants (départ et mensuel)" if s_ == "initial" else "Versement mensuel" if s_ == "monthly"
                        else "Durée" if s_ == "duree" else Q[s_][0]) for s_ in SCREENS}
         pick = st.selectbox("Question à modifier", SCREENS, format_func=lambda s_: labels[s_])
         if st.button("Modifier cette réponse"):
@@ -1202,6 +1218,13 @@ def step_decision() -> None:
     c, h, r = ccy(), inv["horizon"], plan["resume"]
     data_banner(res["d"])
     comp = plan["compatibilite"]
+    plan["points"] = pts = decision_points(comp, plan)
+    with st.container(border=True):
+        st.markdown("#### 🧾 Synthèse d'aide à la décision")
+        d1, d2, d3 = st.columns(3)
+        d1.markdown("**✅ Points forts**\n" + ("\n".join(f"- {x}" for x in pts["forts"]) or "- —"))
+        d2.markdown("**⚠️ Risques**\n" + ("\n".join(f"- {x}" for x in pts["risques"]) or "- —"))
+        d3.markdown("**🔎 Points à vérifier**\n" + ("\n".join(f"- {x}" for x in pts["verifier"]) or "- —"))
     with st.container(border=True):
         st.markdown(f"#### {SUIT_ICONS[comp['statut']]} Compatibilité : {comp['libelle']}")
         bad = [x for x in comp["controles"] if x["etat"] == "echec"]
@@ -1289,7 +1312,7 @@ def step_decision() -> None:
 # --------------------------------------------------------------------------- #
 # Affichage
 # --------------------------------------------------------------------------- #
-page_header("Construire mon plan", "4 étapes : situation, possibilités, comparaison, décision.", "Construire mon plan")
+page_header("Trouver ma stratégie d'investissement", "4 étapes : situation, possibilités, comparaison, décision.", "Mon profil investisseur")
 demo_banner()
 if st.session_state.pop("resumed", None):
     st.toast("Parcours repris là où vous l'aviez laissé.", icon="💾")

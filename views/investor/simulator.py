@@ -86,6 +86,25 @@ c1.metric("Total versé", money(base["Total versé"], ccy))
 c2.metric("Frais estimés", money(base["Frais estimés (médian)"], ccy))
 c3.metric("Valeur médiane", money(base["Médian"], ccy), money(base["Gain ou perte médian"], ccy))
 c4.metric("En pouvoir d'achat d'aujourd'hui", money(base["Médian en pouvoir d'achat"], ccy))
+st.markdown(f"#### Trois scénarios dans {int(years)} ans")
+paid = base["Total versé"] - base["Retraits"]
+sc = [("🌧️ Pessimiste", "Défavorable (10 % des simulations font moins)", "1 simulation sur 10 fait moins bien",
+       COLORS["red"] if "red" in COLORS else "#f87171"),
+      ("⛅ Intermédiaire", "Médian", "la moitié des simulations font mieux, la moitié moins bien", COLORS["violet2"]),
+      ("☀️ Optimiste", "Favorable (10 % font plus)", "1 simulation sur 10 fait mieux", COLORS["cyan"])]
+cols = st.columns(3)
+for col, (lab, key, expl, color) in zip(cols, sc):
+    v = base[key]
+    with col.container(border=True):
+        st.markdown(f"**{lab}**")
+        st.metric("Valeur finale", money(v, ccy), money(v + base["Retraits"] - base["Total versé"], ccy),
+                  help="Écart avec le total versé (retraits inclus)")
+        if goal > 0:
+            st.caption(("✅ objectif atteint" if v >= goal else f"❌ objectif non atteint ({pct(v / goal, 0)})")
+                       + f" · {expl}")
+        else:
+            st.caption(expl)
+st.caption(f"Méthode : {tab.index[0]}. Scénarios issus du modèle (pas des promesses ni des pertes maximales).")
 if goal > 0:
     st.metric("Probabilité d'atteindre l'objectif (selon le modèle)",
               " · ".join(f"{pct(v, 0)} ({meth.split()[0].lower()})" for meth, v in

@@ -342,3 +342,24 @@ Avec les cours réels, le premier chargement dépend de Yahoo Finance (mise en c
 
 ### Documentation
 README (section « Version 13 » et limites restantes), `docs/GUIDE_UTILISATEUR.md` (installation, pages, lecture des résultats).
+
+## Amélioration de la présentation (aide à la décision)
+Le moteur quantitatif est inchangé ; seules la présentation et l'exploitation des résultats évoluent.
+
+| Partie | Modification | Fichiers |
+|---|---|---|
+| Accueil | Bouton principal « Trouver ma stratégie d'investissement » | `views/investor/login.py` |
+| Questionnaire | 7 écrans au lieu de 8 (montant de départ et versement mensuel sur un seul écran), barre de progression conservée | `views/investor/journey.py` |
+| Profil | « Votre synthèse personnalisée » en phrases simples | `core/investor/opportunity.py` (`profile_summary`) |
+| Synthèse de l'opportunité | Score global /100, niveau de risque, compatibilité %, évaluation, points forts, vigilance, à vérifier, méthode détaillée | `views/investor/decision_help.py`, `core/investor/opportunity.py` |
+| Comparateur | 2 à 6 placements dans un seul tableau, graphiques score/compatibilité et base 100 | `views/investor/compare.py` |
+| Fiche de décision | Bloc « Points forts / Risques / Points à vérifier » (écran et fiche HTML) | `journey.py`, `core/investor/decision.py` |
+| Simulation | Cartes Pessimiste / Intermédiaire / Optimiste avec atteinte de l'objectif | `views/investor/simulator.py` |
+| Suivi | Barre de progression vers l'objectif, temps écoulé, alertes chiffrées | `views/investor/dashboard.py`, `core/investor/review.py` |
+| Menu | Vue d'ensemble · Mon profil investisseur · Opportunités d'investissement · Analyse et comparaison · Simulation de portefeuille · Aide à la décision · Suivi du portefeuille · Connaissances | `app.py` |
+
+### Méthode de la synthèse (transparente)
+- **Score global /100** : moyenne pondérée selon le profil de 6 sous-notes sur barème fixe (rendement, volatilité, pire baisse, régularité mensuelle, PER pour les actions, qualité des données) ; un critère absent n'est jamais remplacé.
+- **Compatibilité %** : volatilité (30 pts), pire baisse face à la perte acceptée (30), horizon face à la durée conseillée de la classe (20), accès (10), historique (10).
+- **Évaluation** : « Intéressante à étudier » si score ≥ 70 et compatibilité ≥ 80 % ; « Peu adaptée » si compatibilité < 50 % ; « Non évaluable » si moins d'un an de données ; sinon « À approfondir ». Jamais « acheter » ni « vendre ».
+- Tests : `tests/test_opportunity.py` (6 tests) ; 215 tests au total.

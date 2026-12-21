@@ -27,7 +27,7 @@ if not user:
 accounts = Accounts()
 plans = accounts.plans(user)
 if not plans:
-    st.info("Aucun plan enregistré. Terminez « Construire mon plan » puis cliquez sur « Enregistrer mon plan ».")
+    st.info("Aucun plan enregistré. Terminez « Ma stratégie » puis cliquez sur « Enregistrer mon plan ».")
     st.page_link("views/investor/journey.py", label="Aller à mon parcours", icon="🧭")
     st.stop()
 
