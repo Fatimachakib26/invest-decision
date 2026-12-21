@@ -27,6 +27,10 @@ def build_sheet(plan: dict) -> str:
         f"<td class=n>{fmt_money(p['p90'], ccy)}</td></tr>" for p in plan["projection"])
     lst = lambda items: "".join(f"<li>{h.escape(x)}</li>" for x in items)  # noqa: E731
     r = plan.get("resume")
+    pts = plan.get("points")
+    points = "" if not pts else (f"<h2>Synthèse d'aide à la décision</h2><div class=box><p><b>Points forts</b></p>"
+                                 f"<ul>{lst(pts['forts'])}</ul><p><b>Risques</b></p><ul>{lst(pts['risques'])}</ul>"
+                                 f"<p><b>Points à vérifier</b></p><ul>{lst(pts['verifier'])}</ul></div>")
     one_page = "" if not r else f"""<h2>Mon plan en une page</h2><div class=box>
 <p>Somme investie : <b>{fmt_money(r['total_verse'], ccy)}</b> sur {plan['horizon']} ans ·
 frais estimés : <b>{fmt_money(r['frais'], ccy)}</b></p>
@@ -62,7 +66,7 @@ table{{border-collapse:collapse;width:100%;font-size:14px}}td,th{{border-bottom:
 small{{color:#6b7280}}</style></head><body>
 <h1>Fiche de décision d'investissement</h1><small>{h.escape(plan['date'])} · {h.escape(plan['investisseur'])} ·
 QuantInvest Pro{version} · SIMULATION</small>{demo}{one_page}
-<h2>Compatibilité</h2>{compat}
+{points}<h2>Compatibilité</h2>{compat}
 <h2>1. Décision</h2><div class=box><b>{h.escape(plan['decision'])}</b><br>Stratégie : <b>{h.escape(plan['strategie'])}</b>
 — {h.escape(plan['methode'])}</div>
 <h2>2. Profil</h2><p>Profil <b>{h.escape(plan['profil'])}</b> (score {plan['score']:.0f}/{plan.get('score_max', 100)}). {h.escape(plan['profil_desc'])}</p>

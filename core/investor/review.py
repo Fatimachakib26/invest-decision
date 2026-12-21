@@ -94,3 +94,33 @@ def decisions_to_review(plan: dict, prices: pd.DataFrame, names: dict | None = N
                     "options": ["Actualiser les données.", "Ne pas décider sur ces chiffres."],
                     "consequences": "Les montants affichés peuvent être éloignés de la réalité."})
     return out
+
+
+def progress_and_alerts(plan: dict, snap: dict, today=None) -> dict:
+    """Indicateurs de progression vers l'objectif et alertes simples (seuils affichés)."""
+    today = pd.Timestamp(today or pd.Timestamp.today()).normalize()
+    start = pd.Timestamp(plan["enregistre_le"][:10])
+    months = max(0, (today.year - start.year) * 12 + today.month - start.month)
+    horizon_m = max(1, int(plan.get("horizon", 1)) * 12)
+    expected_paid = float(plan["initial"]) + float(plan.get("mensuel", 0.0)) * months
+    out = {"temps_ecoule": min(1.0, months / horizon_m), "mois": months, "verse_prevu": expected_paid,
+           "progression": snap.get("progression"), "alertes": []}
+    al = out["alertes"]
+    if snap.get("ecart_max") is not None and snap["ecart_max"] > 0.05:
+        al.append(("conseil", f"Répartition éloignée de la cible ({snap['ecart_max']:.0%} sur un placement, seuil 5 %)."))
+    loss = plan.get("perte_acceptee")
+    if snap.get("valeur") is not None and loss is not None and snap["capital_investi"] > 0:
+        perf = snap["valeur"] / float(plan["initial"]) - 1
+        if perf < -loss:
+            al.append(("urgent", f"Baisse de {-perf:.0%} : au-delà de la perte que vous acceptiez ({loss:.0%})."))
+        elif perf < -0.5 * loss:
+            al.append(("conseil", f"Baisse de {-perf:.0%} : plus de la moitié de la perte acceptée ({loss:.0%})."))
+    if snap.get("age_donnees", 0) > 7:
+        al.append(("info", f"Données vieilles de {snap['age_donnees']} jours : actualisez les cours."))
+    comp = plan.get("compatibilite") or {}
+    if comp.get("statut") in ("incompatible", "a_adapter"):
+        al.append(("conseil", f"Plan « {comp.get('libelle', comp['statut'])} » : revoir le profil ou la stratégie."))
+    if snap.get("progression") is not None and snap.get("objectif") and out["temps_ecoule"] >= 0.5 \
+            and snap["progression"] < out["temps_ecoule"] * 0.6:
+        al.append(("conseil", "Objectif en retard sur le calendrier : augmenter le versement ou allonger la durée."))
+    return out

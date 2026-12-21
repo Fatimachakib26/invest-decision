@@ -1,0 +1,98 @@
+"""Aide à la décision : synthèse d'une opportunité (score, risque, compatibilité, évaluation)."""
+from __future__ import annotations
+
+import html as h
+
+import pandas as pd
+import streamlit as st
+
+from components.investor_ui import disclaimer, html, page_header, pct
+from components.opportunity_ui import context
+from core.investor import opportunity as O
+from core.investor.profile import PROFILES
+
+page_header("Synthèse de l'opportunité", "Score global, niveau de risque et compatibilité avec votre profil, "
+            "avec une méthode transparente. Aide à la réflexion, jamais un ordre d'achat.", "Aide à la décision")
+ctx = context("dh")
+if ctx is None:
+    st.stop()
+opps = {o.id: o for o in ctx["opps"]}
+if not opps:
+    st.info("Aucun placement avec des cours disponibles pour ce marché.")
+    st.stop()
+
+# Classement : compatibilité puis score
+order = sorted(opps, key=lambda i: (getattr(opps[i], "acces", "") == "hypothese", -(opps[i].compatibilite or 0),
+                                    -(opps[i].score or 0)))   # hypothèses de calcul en dernier
+pick = st.selectbox("Placement à analyser", order, format_func=lambda i: f"{i} · {opps[i].nom}", key="dh_pick")
+o = opps[pick]
+
+EVAL_COLOR = {"Intéressante à étudier": "#34d399", "À approfondir": "#fbbf24", "Peu adaptée à votre profil": "#f87171",
+              "Non évaluable": "#94a3b8"}
+RISK_COLOR = {"Faible": "#34d399", "Modéré": "#a3e635", "Élevé": "#fbbf24", "Très élevé": "#f87171", "Inconnu": "#94a3b8"}
+
+
+def card(label: str, value: str, color: str = "#e5e7eb", sub: str = "") -> str:
+    return (f'<div style="flex:1;min-width:170px;border:1px solid rgba(148,163,184,.25);border-radius:14px;'
+            f'padding:16px 18px;background:rgba(255,255,255,.03)"><div style="font-size:12px;letter-spacing:.08em;'
+            f'text-transform:uppercase;opacity:.7">{label}</div><div style="font-size:34px;font-weight:800;'
+            f'color:{color};line-height:1.2;margin-top:6px">{h.escape(value)}</div>'
+            f'<div style="font-size:13px;opacity:.7">{sub}</div></div>')
+
+
+score = "—" if o.score is None else f"{o.score}/100"
+html('<div style="display:flex;gap:12px;flex-wrap:wrap;margin:8px 0 14px">'
+     + card("Score global", score, "#a5b4fc", "qualité historique du placement")
+     + card("Niveau de risque", o.niveau_risque, RISK_COLOR[o.niveau_risque],
+            f"volatilité {pct(o.mesures['Risque'])}" if "Risque" in o.mesures else "")
+     + card("Compatibilité avec le profil", f"{o.compatibilite} %",
+            "#34d399" if o.compatibilite >= 80 else "#fbbf24" if o.compatibilite >= 50 else "#f87171",
+            PROFILES[ctx["profile"]].nom)
+     + card("Évaluation", o.evaluation, EVAL_COLOR[o.evaluation], "règle expliquée ci-dessous")
+     + "</div>")
+
+c1, c2, c3 = st.columns(3)
+with c1:
+    st.markdown("#### ✅ Points forts")
+    st.markdown("\n".join(f"- {t}" for t in o.points_forts) or "_Aucun critère au-dessus de 70/100._")
+with c2:
+    st.markdown("#### ⚠️ Points de vigilance")
+    st.markdown("\n".join(f"- {t}" for t in o.vigilance))
+with c3:
+    st.markdown("#### 🔎 Points à vérifier")
+    st.markdown("\n".join(f"- {t}" for t in o.a_verifier))
+st.caption("La compatibilité porte sur ce placement **seul**. Dans un portefeuille diversifié, une petite part d'un "
+           "placement plus risqué peut rester cohérente avec votre profil : voir « Ma stratégie ».")
+
+with st.expander("📊 Détail du score global (sous-notes et barèmes)"):
+    w = O.WEIGHTS[ctx["profile"]]
+    def shown(k):
+        v = o.mesures.get(k)
+        return "—" if v is None or pd.isna(v) else pct(v)
+    rows = [{"Critère": k, "Valeur mesurée": shown(k),
+             "Sous-note /100": "non noté" if o.sous_notes[k] is None else o.sous_notes[k],
+             "Poids (votre profil)": pct(w[k], 0), "Barème": O.SCALES[k][2]} for k in O.SCALES]
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    st.caption("Score = moyenne pondérée des sous-notes **disponibles** (barèmes fixes, identiques pour tous les "
+               "placements). Un critère non noté est exclu, jamais remplacé.")
+with st.expander("🧭 Détail de la compatibilité"):
+    st.dataframe(pd.DataFrame([{"Contrôle": n, "Points": f"{pts:.0f} / {mx}", "Détail": why}
+                               for n, pts, mx, why in o.controles]), hide_index=True, width="stretch")
+    st.caption("Compatibilité = points obtenus / 100. Volatilité et pire baisse comparées aux limites de votre "
+               "profil (et à la perte que vous avez dit accepter) ; horizon comparé à la durée conseillée pour la classe.")
+with st.expander("📐 Méthodologie de l'évaluation"):
+    st.markdown(O.EVAL_RULES)
+    st.markdown("Données : cours de clôture (Yahoo Finance ou import vérifié), "
+                f"{o.mesures.get('annees', 0):.1f} ans d'historique. Le passé ne garantit pas l'avenir.")
+
+st.markdown("#### Toutes les opportunités du marché")
+tab = O.overview([opps[i] for i in order])
+for c in ["Rendement annualisé", "Volatilité", "Pire baisse", "Mois positifs", "Perf. 1 an"]:
+    tab[c] = tab[c].map(lambda v: "—" if v is None or pd.isna(v) else pct(v))
+st.dataframe(tab, hide_index=True, width="stretch",
+             column_config={"Score /100": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%d"),
+                            "Compatibilité %": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%d %%")})
+if not ctx["known_profile"]:
+    st.info("Profil choisi à la main : faites le questionnaire (« Mon profil investisseur ») pour une compatibilité "
+            "personnalisée (horizon et perte acceptée).", icon="🧭")
+disclaimer()

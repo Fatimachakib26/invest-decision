@@ -41,6 +41,10 @@ def _set_mode(m: str | None) -> None:
 
 
 if mode is None:
+    st.button("🎯  Trouver ma stratégie d'investissement", type="primary", width="stretch", on_click=_set_mode,
+              args=("construire",), key="cta_main")
+    st.caption("Environ 10 minutes : votre situation, votre profil, une stratégie testée sur le passé et votre fiche "
+               "de décision. Sans engagement, aucun ordre réel.")
     st.markdown("### Par où commencer ?")
     c1, c2 = st.columns(2)
     with c1:
@@ -49,10 +53,10 @@ if mode is None:
 de personnel.</p></div>""")
         st.button("Voir la démonstration", width="stretch", on_click=_set_mode, args=("decouvrir",))
     with c2:
-        html("""<div class="qi-choice main"><div class="qi-choice-icon">🧭</div><h3>Construire mon plan</h3>
+        html("""<div class="qi-choice main"><div class="qi-choice-icon">🧭</div><h3>Trouver ma stratégie</h3>
 <p>Le parcours complet : vos réponses, votre profil, une stratégie testée, vos scénarios et votre fiche de
 décision. Environ 10 minutes.</p></div>""")
-        st.button("Construire mon plan →", type="primary", width="stretch", on_click=_set_mode,
+        st.button("Commencer le parcours →", width="stretch", on_click=_set_mode,
                   args=("construire",))
     st.page_link("views/investor/presentation.py", label="Présentation du projet (problème, méthode, limites)",
                  icon="📄")
@@ -62,13 +66,13 @@ elif mode == "decouvrir":
     if example_done("login"):
         st.success("C'est tout ! À vous maintenant.", icon="🎉")
         e1, e2 = st.columns(2)
-        e1.button("Construire mon plan →", type="primary", width="stretch", on_click=_set_mode,
+        e1.button("Trouver ma stratégie d'investissement →", type="primary", width="stretch", on_click=_set_mode,
                   args=("construire",))
         if e2.button("Essayer le parcours complet en mode démo", width="stretch"):
             enter(None, "Invité (démo)", demo=True)
 else:
     st.button("← Retour à l'accueil", on_click=_set_mode, args=(None,))
-    st.markdown("### 🧭 Construire mon plan")
+    st.markdown("### 🎯 Trouver ma stratégie d'investissement")
     tab_in, tab_new, tab_guest = st.tabs(["Se connecter", "Créer un compte", "Continuer sans compte"])
     with tab_in:
         with st.form("login"):

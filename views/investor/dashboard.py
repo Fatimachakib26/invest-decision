@@ -15,7 +15,7 @@ from core.investor.market_view import (trim_incomplete, RANGES, class_summary, d
                                        portfolio_value, start_of, trend_state)
 from core.investor.markets import CLASSES, MARKETS
 from core.investor.notify import smtp_config
-from core.investor.review import decisions_to_review, snapshot
+from core.investor.review import decisions_to_review, progress_and_alerts, snapshot
 
 MARKET_CHOICES = {"Maroc · MAD": ("MA", "MAD"), "International · USD": ("INT", "USD")}
 STEP_LABELS = ["Ma situation", "Ma situation", "Mes possibilités", "Mes possibilités", "Comparer et simuler",
@@ -81,6 +81,22 @@ if plans and price_cache.get((plans[-1]["marche_code"], plans[-1]["devise"])) is
     comp = lp.get("compatibilite")
     if comp:
         st.caption(f"Statut du plan : **{comp['libelle']}**")
+    pa = progress_and_alerts(lp, snap)
+    g1, g2 = st.columns(2)
+    with g1:
+        if snap["objectif"] and snap["progression"] is not None:
+            st.progress(min(1.0, max(0.0, snap["progression"])),
+                        text=f"🎯 Objectif : {pct(snap['progression'], 0)} de {money(snap['objectif'], c)}")
+        else:
+            st.caption("🎯 Pas d'objectif chiffré : ajoutez-le à l'étape 1 de « Ma stratégie ».")
+    with g2:
+        st.progress(pa["temps_ecoule"], text=f"⏳ Temps écoulé : {pa['mois']} mois sur {int(lp.get('horizon', 0)) * 12} "
+                                             f"· versé prévu {money(pa['verse_prevu'], c)}")
+    if pa["alertes"]:
+        for lvl, txt in pa["alertes"]:
+            action_item(lvl, "Alerte", txt)
+    else:
+        st.caption("🔔 Aucune alerte : répartition, baisse et données dans les seuils.")
 
 # ------------------------------------------------------------------ 0 bis. Portefeuille réel (transactions)
 real_tx = accounts.transactions(user) if user else st.session_state.get("guest_tx", [])
@@ -148,7 +164,7 @@ with st.container(border=True):
     else:
         html('<div class="qi-allgood">✓ Rien d\'urgent. Vos plans sont dans les clous.</div>')
     b1, b2, b3 = st.columns(3)
-    b1.page_link("views/investor/journey.py", label="Construire mon plan", icon=":material/explore:")
+    b1.page_link("views/investor/journey.py", label="Trouver ma stratégie", icon=":material/explore:")
     b2.page_link("views/investor/follow.py", label="Mes plans et mes alertes", icon=":material/monitoring:")
     b3.page_link("views/investor/markets_page.py", label="Explorer les marchés", icon=":material/candlestick_chart:")
 

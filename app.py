@@ -41,7 +41,7 @@ if not st.session_state.get("authenticated"):
     # Les adresses des pages connectées (ex. après un rechargement, qui ferme la session) mènent à l'accueil
     # au lieu d'un message « Page not found ».
     private = ["dashboard", "journey", "follow", "markets_page", "news_page", "example", "glossary", "method",
-               "simulator", "portfolio", "explorer"]
+               "simulator", "portfolio", "explorer", "compare", "decision_help"]
     st.navigation([st.Page("views/investor/login.py", title="Accueil", icon=":material/login:", default=True),
                    *[st.Page("views/investor/login.py", title="Accueil", url_path=u) for u in private],
                    st.Page("views/investor/presentation.py", title="Présentation du projet",
@@ -51,24 +51,30 @@ if not st.session_state.get("authenticated"):
 
 # 2. Espace investisseur uniquement (parcours guidé, suivi, actualités, glossaire)
 SECTIONS = {
-    "Accueil": [
+    "Vue d'ensemble": [
         st.Page("views/investor/dashboard.py", title="Tableau de bord", icon=":material/space_dashboard:",
                 default=True),
     ],
-    "Construire mon plan": [
-        st.Page("views/investor/journey.py", title="Mon plan", icon=":material/explore:"),
+    "Mon profil investisseur": [
+        st.Page("views/investor/journey.py", title="Ma stratégie", icon=":material/explore:"),
     ],
-    "Explorer": [
+    "Opportunités d'investissement": [
         st.Page("views/investor/explorer.py", title="Placements", icon=":material/search:"),
         st.Page("views/investor/markets_page.py", title="Marchés", icon=":material/candlestick_chart:"),
         st.Page("views/investor/news_page.py", title="Actualités", icon=":material/newspaper:"),
     ],
-    "Mon portefeuille": [
+    "Analyse et comparaison": [
+        st.Page("views/investor/compare.py", title="Comparateur", icon=":material/compare_arrows:"),
+    ],
+    "Simulation de portefeuille": [
+        st.Page("views/investor/simulator.py", title="Simulateur", icon=":material/tune:"),
+    ],
+    "Aide à la décision": [
+        st.Page("views/investor/decision_help.py", title="Synthèse", icon=":material/fact_check:"),
+    ],
+    "Suivi du portefeuille": [
         st.Page("views/investor/portfolio.py", title="Portefeuille réel", icon=":material/account_balance_wallet:"),
         st.Page("views/investor/follow.py", title="Mes plans", icon=":material/monitoring:"),
-    ],
-    "Analyse avancée": [
-        st.Page("views/investor/simulator.py", title="Simulateur", icon=":material/tune:"),
     ],
     "Connaissances": [
         st.Page("views/investor/example.py", title="Démo guidée", icon=":material/visibility:"),
