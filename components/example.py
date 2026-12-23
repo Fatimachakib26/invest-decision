@@ -7,9 +7,9 @@ import streamlit as st
 from components.investor_ui import money, pct, signed, takeaway
 from config import COLORS
 from core.investor.insights import risk_level
+from core.investor.opportunity import loss_gap
 from core.investor.profile import PROFILES
 from core.investor.projection import project
-from core.investor.opportunity import loss_gap
 
 # Portefeuilles fictifs (répartition par type de placement) et hypothèses fictives (rendement, volatilité)
 EXAMPLE = {

@@ -31,7 +31,7 @@ def build_sheet(plan: dict) -> str:
         f"<tr><td>{p['horizon']} ans</td><td class=n>{fmt_money(p['verse'], ccy)}</td>"
         f"<td class=n>{fmt_money(p['p10'], ccy)}</td><td class=n>{fmt_money(p['p50'], ccy)}</td>"
         f"<td class=n>{fmt_money(p['p90'], ccy)}</td></tr>" for p in plan["projection"])
-    lst = lambda items: "".join(f"<li>{h.escape(x)}</li>" for x in items)  # noqa: E731
+    lst = lambda items: "".join(f"<li>{h.escape(x)}</li>" for x in items)
     r = plan.get("resume")
     pts = plan.get("points")
     points = "" if not pts else (f"<h2>Synthèse d'aide à la décision</h2><div class=box><p><b>Points forts</b></p>"

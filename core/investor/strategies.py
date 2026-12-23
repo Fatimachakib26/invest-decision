@@ -151,9 +151,9 @@ def optimize(mu: pd.Series, cov: pd.DataFrame, rf: float, objective: str, class_
         cons += [{"type": "ineq", "fun": lambda w, i=idx, v=lo: w[i].sum() - v},
                  {"type": "ineq", "fun": lambda w, i=idx, v=hi: v - w[i].sum()}]
     if objective == "min_variance":
-        fun = lambda w: w @ S @ w  # noqa: E731
+        fun = lambda w: w @ S @ w
     else:
-        fun = lambda w: -(w @ m - rf) / np.sqrt(w @ S @ w)  # noqa: E731
+        fun = lambda w: -(w @ m - rf) / np.sqrt(w @ S @ w)
     problems = check_feasibility(assets, class_of, bounds, caps)
     if problems:
         raise InfeasibleConstraints(" ".join(problems))

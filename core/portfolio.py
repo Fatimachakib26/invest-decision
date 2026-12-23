@@ -23,8 +23,6 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from core.returns import periodic_rf
-
 CONFIDENCE = 0.95
 
 

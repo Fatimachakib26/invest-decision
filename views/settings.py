@@ -7,15 +7,20 @@ lisent st.session_state["params"].
 from dataclasses import replace
 from datetime import date
 
-import pandas as pd
 import streamlit as st
-
-from components.state import get_market, get_params
 
 from components.kpi_cards import banner, card_title
 from components.navbar import render_navbar
-from config import (ASSET_UNIVERSE, BENCHMARKS, COV_METHODS, FREQUENCIES,
-                    OPTIMIZATION_OBJECTIVES, REBALANCING, AppParams)
+from components.state import get_params
+from config import (
+    ASSET_UNIVERSE,
+    BENCHMARKS,
+    COV_METHODS,
+    FREQUENCIES,
+    OPTIMIZATION_OBJECTIVES,
+    REBALANCING,
+    AppParams,
+)
 
 render_navbar("Paramètres", "Actifs, période, contraintes et réglages des tests")
 p: AppParams = get_params()

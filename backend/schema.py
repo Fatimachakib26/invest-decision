@@ -5,7 +5,7 @@ migration déjà publiée.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import sqlalchemy as sa
 
@@ -14,7 +14,7 @@ meta = sa.MetaData()
 
 def utcnow() -> datetime:
     """Heure UTC sans fuseau : même format dans SQLite et PostgreSQL."""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def _pk() -> sa.Column:

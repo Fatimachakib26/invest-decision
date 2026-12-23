@@ -8,12 +8,44 @@ import pytest
 from core.investor.accounts import Accounts
 from core.investor.data import clean_fx, fx_rate, money_market, to_currency
 from core.investor.decision import build_sheet
-from core.investor.markets import INTERNATIONAL, MAROC, MODEL, SIMULATION, availability, entry_cost, fx_needed, fx_tickers
-from core.investor.profile import (DONT_KNOW, PROFILES, QUESTIONS, coherence_alerts, compute_profile,
-                                   horizon_answer, influence, profile_letter)
-from core.investor.projection import bootstrap_project, fx_effect, one_year_scenarios, project, risk_report
+from core.investor.markets import (
+    INTERNATIONAL,
+    MAROC,
+    MODEL,
+    SIMULATION,
+    availability,
+    entry_cost,
+    fx_needed,
+    fx_tickers,
+)
+from core.investor.profile import (
+    DONT_KNOW,
+    PROFILES,
+    QUESTIONS,
+    coherence_alerts,
+    compute_profile,
+    horizon_answer,
+    influence,
+    profile_letter,
+)
+from core.investor.projection import (
+    bootstrap_project,
+    fx_effect,
+    one_year_scenarios,
+    project,
+    risk_report,
+)
 from core.investor.selection import allocate, drift, score_stocks
-from core.investor.strategies import NAMES, choose, class_targets, net_of_costs, optimize, propose, simple_weights, walk_forward
+from core.investor.strategies import (
+    NAMES,
+    choose,
+    class_targets,
+    net_of_costs,
+    optimize,
+    propose,
+    simple_weights,
+    walk_forward,
+)
 
 CLASS_OF = {"A1": "actions", "A2": "actions", "A3": "actions", "B1": "obligations", "B2": "obligations",
             "G": "or", "R": "immobilier"}
@@ -28,11 +60,11 @@ def rets() -> pd.DataFrame:
     mus = {"A1": .12, "A2": .09, "A3": .08, "B1": .02, "B2": .03, "G": .04, "R": .06}
     m = rng.normal(0, 1, len(idx))
     data = {}
-    for t in vols:
+    for t, vol in vols.items():
         beta = .8 if CLASS_OF[t] == "actions" else .1
         e = rng.normal(0, 1, len(idx))
         z = beta * m + np.sqrt(1 - beta**2) * e
-        data[t] = mus[t] / 252 + vols[t] / np.sqrt(252) * z
+        data[t] = mus[t] / 252 + vol / np.sqrt(252) * z
     return pd.DataFrame(data, index=idx)
 
 
@@ -584,7 +616,11 @@ def test_indicators_rebase_sma_drawdown_trend():
 
 
 def test_market_reading_uses_real_figures():
-    from core.investor.market_view import class_summary, market_reading, performance_table
+    from core.investor.market_view import (
+        class_summary,
+        market_reading,
+        performance_table,
+    )
     t = performance_table(_mv_prices())
     classes = {"SPY": "actions", "TLT": "obligations", "GLD": "or"}
     cs = class_summary(t, classes)

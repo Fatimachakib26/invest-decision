@@ -125,7 +125,7 @@ def import_prices(raw: bytes, filename: str, ticker: str, source: str, devise: s
         return None, errs, {}
     meta = AssetRecord(ticker.strip().upper(), ticker.strip().upper(), source.strip(), f"{s.index[-1]:%Y-%m-%d}",
                        devise, "actions", "Importé", "Import vérifié", "a_verifier",
-                       {"observations": int(len(s)), "debut": f"{s.index[0]:%Y-%m-%d}"}).to_dict()
+                       {"observations": len(s), "debut": f"{s.index[0]:%Y-%m-%d}"}).to_dict()
     return s.rename(ticker.strip().upper()), [], meta
 
 

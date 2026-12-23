@@ -6,7 +6,6 @@ La sélection est conservée d'une page à l'autre dans st.session_state.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
 
 import pandas as pd
 import streamlit as st

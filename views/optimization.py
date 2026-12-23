@@ -3,33 +3,43 @@
 Toutes les estimations portent sur la PÉRIODE D'ESTIMATION (début → date de
 séparation) : la période de test est réservée à la validation.
 """
+import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
-from components.state import get_market, get_params
-
 from components import compute
-from components.charts import (PLOTLY_CONFIG, corr_heatmap, donut_chart, frontier_chart, grouped_bars,
-                               realized_frontier_chart, two_frontiers_chart)
+from components.charts import (
+    PLOTLY_CONFIG,
+    corr_heatmap,
+    donut_chart,
+    frontier_chart,
+    grouped_bars,
+    realized_frontier_chart,
+    two_frontiers_chart,
+)
 from components.data_service import MarketBundle, render_data_alerts
 from components.explain import explain, section
 from components.formatting import format_metrics, num, pct, weights_table
 from components.kpi_cards import KPI, banner, empty_state, kpi_row
 from components.navbar import render_navbar
+from components.state import get_market, get_params
 from config import COV_METHODS, FREQUENCIES, AppParams
-import numpy as np
-import plotly.graph_objects as go
-
 from core import library as lib_mod
 from core.backtest import realized_points
-from core.optimization import optimize_custom, target_portfolio
 from core.diversification import volatility_at_return
-from core.preprocessing import DataQualityError, clean_prices, resample_prices
-from core.returns import simple_returns
+from core.optimization import (
+    EQUAL,
+    MAX_SHARPE,
+    MIN_VAR,
+    optimize_custom,
+    target_portfolio,
+)
 from core.portfolio import metrics_table as metrics_table_fn
-from core.optimization import EQUAL, MAX_SHARPE, MIN_VAR
 from core.portfolio import risk_contributions
+from core.preprocessing import DataQualityError, clean_prices, resample_prices
 from core.reporting import to_csv_bytes, to_excel_bytes
+from core.returns import simple_returns
 
 params: AppParams = get_params()
 bundle: MarketBundle = get_market()

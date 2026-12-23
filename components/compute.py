@@ -10,7 +10,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from config import AppParams, SENSITIVITY_CAPS, SENSITIVITY_WINDOWS
+from config import SENSITIVITY_CAPS, SENSITIVITY_WINDOWS, AppParams
 from core import backtest as bt
 from core.optimization import check_optimizer, efficient_frontier, random_portfolios
 from core.returns import estimate, periodic_rf, rolling_mean_correlation, simple_returns

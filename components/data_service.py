@@ -19,7 +19,13 @@ import streamlit as st
 from components.kpi_cards import banner
 from config import CACHE_TTL_SECONDS, FREQUENCIES, MIN_HISTORY_YEARS, AppParams
 from core.data_loader import MarketData, load_prices
-from core.preprocessing import CleanResult, DataQualityError, clean_prices, mixed_currencies, resample_prices
+from core.preprocessing import (
+    CleanResult,
+    DataQualityError,
+    clean_prices,
+    mixed_currencies,
+    resample_prices,
+)
 
 
 @dataclass

@@ -7,7 +7,7 @@ from components.explain import section
 from components.kpi_cards import card_title
 from components.navbar import render_navbar
 from components.state import get_market, get_params
-from config import AppParams, FFILL_LIMIT, MAX_MISSING_RATIO
+from config import FFILL_LIMIT, MAX_MISSING_RATIO, AppParams
 from core.indicators import META
 
 p: AppParams = get_params()
@@ -137,14 +137,14 @@ with tabs[2]:
 with tabs[3]:
     with st.container(border=True):
         section("Hypothèses et limites")
-        st.markdown("""
+        st.markdown(f"""
 - **Dividendes** : réinvestis via les cours ajustés ; pas d'impôts ni de frais de garde.
 - **Biais du survivant** : les 6 actions sont des gagnantes connues d'aujourd'hui ; leur choix utilise une information future.
 - **Période unique** : une seule séparation estimation / test ; les conclusions dépendent de cette période.
-- **Taux sans risque fixe** ({:.2%} par an), alors qu'il a fortement varié entre 2019 et 2026.
+- **Taux sans risque fixe** ({p.risk_free_rate:.2%} par an), alors qu'il a fortement varié entre 2019 et 2026.
 - **Normalité** : Markowitz, la VaR paramétrique et le Monte-Carlo supposent des rendements normaux ; les données montrent des queues épaisses.
 - **Exécution** : au cours de clôture, actions fractionnables, frais proportionnels à la rotation.
-""".format(p.risk_free_rate).replace(".", ",", 1))
+""".replace(".", ",", 1))
     with st.container(border=True):
         section("Références")
         st.markdown("""

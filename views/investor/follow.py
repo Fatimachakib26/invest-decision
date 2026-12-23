@@ -7,7 +7,16 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from components.investor_ui import assistant, disclaimer, load_market, money, page_header, pct, signed, takeaway
+from components.investor_ui import (
+    assistant,
+    disclaimer,
+    load_market,
+    money,
+    page_header,
+    pct,
+    signed,
+    takeaway,
+)
 from components.market_charts import bar_ranking, price_chart
 from config import COLORS
 from core.investor.accounts import Accounts

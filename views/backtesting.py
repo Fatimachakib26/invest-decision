@@ -9,8 +9,14 @@ import pandas as pd
 import streamlit as st
 
 from components import compute
-from components.charts import (PLOTLY_CONFIG, announced_vs_realized_chart, drawdown_chart,
-                               sensitivity_heatmap, stacked_weights_chart, wealth_chart)
+from components.charts import (
+    PLOTLY_CONFIG,
+    announced_vs_realized_chart,
+    drawdown_chart,
+    sensitivity_heatmap,
+    stacked_weights_chart,
+    wealth_chart,
+)
 from components.data_service import MarketBundle, render_data_alerts
 from components.explain import explain, section
 from components.formatting import METRIC_HELP, format_metrics, num, pct
@@ -19,7 +25,7 @@ from components.navbar import render_navbar
 from components.state import get_market, get_params
 from config import CRISES, REBALANCING, SENSITIVITY_WINDOWS, AppParams
 from core.backtest import realized_forward_sharpe
-from core.optimization import EQUAL, MAX_SHARPE, MIN_VAR
+from core.optimization import EQUAL, MAX_SHARPE
 from core.reporting import returns_long, summary_long, to_csv_bytes, weights_long
 from core.returns import periodic_rf, simple_returns
 from core.stats_tests import bootstrap_sharpe_ci, memmel_test

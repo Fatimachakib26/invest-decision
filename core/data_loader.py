@@ -22,10 +22,10 @@ import logging
 import re
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Callable
 
 import pandas as pd
 
@@ -318,6 +318,7 @@ def load_prices(
             try:
                 retry = downloader(group, start, end)
             except Exception:
+                log.warning("Echec du téléchargement pour %s", group)
                 continue
             for t in group:
                 s = retry[t].dropna() if t in retry.columns else pd.Series(dtype=float)

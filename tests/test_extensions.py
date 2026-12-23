@@ -2,9 +2,18 @@
 import numpy as np
 import pandas as pd
 
-from core.backtest import crisis_performance, realized_points, static_split, window_sensitivity
-from core.diversification import analyse_universe, mean_pairwise_corr, volatility_at_return
-from core.optimization import EQUAL, MAX_SHARPE
+from core.backtest import (
+    crisis_performance,
+    realized_points,
+    static_split,
+    window_sensitivity,
+)
+from core.diversification import (
+    analyse_universe,
+    mean_pairwise_corr,
+    volatility_at_return,
+)
+from core.optimization import MAX_SHARPE
 from core.portfolio import buy_and_hold_returns
 from tests.synthetic import synthetic_returns
 
