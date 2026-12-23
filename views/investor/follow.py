@@ -157,7 +157,7 @@ if cfg is None:
             icon="✉️")
 elif settings.get("email") and st.button("Envoyer un e-mail de test"):
     try:
-        send_email(settings["email"], "[QuantInvest Pro] E-mail de test", "Les alertes par e-mail fonctionnent.\n")
+        send_email(settings["email"], "[Invest Décision] E-mail de test", "Les alertes par e-mail fonctionnent.\n")
         st.success(f"E-mail de test envoyé à {settings['email']}.")
     except Exception as exc:
         st.error(f"Envoi impossible : {exc}")

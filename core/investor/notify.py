@@ -126,12 +126,12 @@ def plan_alerts(plan: dict, prices: pd.DataFrame, names: dict | None = None) -> 
 
 
 def compose(plan: dict, alerts: list[dict], name: str = "") -> tuple[str, str]:
-    subject = (f"[QuantInvest Pro] ⚠️ {alerts[0]['titre']}" if len(alerts) == 1
-               else f"[QuantInvest Pro] ⚠️ {len(alerts)} alertes sur votre plan")
+    subject = (f"[Invest Décision] ⚠️ {alerts[0]['titre']}" if len(alerts) == 1
+               else f"[Invest Décision] ⚠️ {len(alerts)} alertes sur votre plan")
     body = (f"Bonjour {name},\n\nAction à faire sur votre plan « {plan['strategie']} » "
             f"({_fmt(plan['initial'], plan['devise'])}, enregistré le {plan['enregistre_le'][:10]}) :\n\n"
             + "\n\n".join(f"■ {a['titre']}\n{a['texte']}" for a in alerts)
-            + f"\n\nDétecté le {datetime.now():%d/%m/%Y à %H:%M}. Ouvrez « Mon suivi » dans QuantInvest Pro pour le "
+            + f"\n\nDétecté le {datetime.now():%d/%m/%Y à %H:%M}. Ouvrez « Mon suivi » dans Invest Décision pour le "
               "détail.\n\nOutil pédagogique : ce n'est pas un conseil en investissement.\n")
     return subject, body
 

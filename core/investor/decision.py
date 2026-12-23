@@ -65,7 +65,7 @@ table{{border-collapse:collapse;width:100%;font-size:14px}}td,th{{border-bottom:
 .warn{{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:10px 14px;font-size:13px}}
 small{{color:#6b7280}}</style></head><body>
 <h1>Fiche de décision d'investissement</h1><small>{h.escape(plan['date'])} · {h.escape(plan['investisseur'])} ·
-QuantInvest Pro{version} · SIMULATION</small>{demo}{one_page}
+Invest Décision{version} · SIMULATION</small>{demo}{one_page}
 {points}<h2>Compatibilité</h2>{compat}
 <h2>1. Décision</h2><div class=box><b>{h.escape(plan['decision'])}</b><br>Stratégie : <b>{h.escape(plan['strategie'])}</b>
 — {h.escape(plan['methode'])}</div>

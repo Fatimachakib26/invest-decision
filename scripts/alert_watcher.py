@@ -74,7 +74,7 @@ def main() -> None:
     if smtp_config() is None:
         sys.exit("SMTP non configuré : définissez QI_SMTP_HOST, QI_SMTP_USER et QI_SMTP_PASSWORD (voir README).")
     if a.test:
-        send_email(a.test, "[QuantInvest Pro] E-mail de test", "Les alertes par e-mail fonctionnent.\n")
+        send_email(a.test, "[Invest Décision] E-mail de test", "Les alertes par e-mail fonctionnent.\n")
         print("E-mail de test envoyé.")
         return
     print(f"Surveillance démarrée : vérification toutes les {a.interval} s (Ctrl+C pour arrêter).")

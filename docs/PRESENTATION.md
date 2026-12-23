@@ -1,4 +1,4 @@
-# QuantInvest Pro — Présentation du projet
+# Invest Décision — Présentation du projet
 
 *Projet EMSI · aide à la décision pour l'investisseur particulier à long terme (Maroc et international)*
 

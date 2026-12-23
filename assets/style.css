@@ -1,5 +1,5 @@
 /* =========================================================================
-   QuantInvest Pro — Design system v3
+   Invest Décision — Design system v3
    Sobre et dense comme un terminal financier, lisible comme une app grand public.
    Surfaces sombres neutres · un seul accent (indigo) · vert/rouge réservés aux variations
    Chiffres tabulaires · focus visible · animations courtes et désactivables
@@ -334,3 +334,4 @@ hr { border-color: var(--line) !important; }
 .qi-preview-g p { margin: 4px 0 0; font-size: .92rem; }
 [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color: #BCC3D0 !important; }
 @media (max-width: 760px) { .qi-steps, .qi-preview-g { grid-template-columns: 1fr 1fr; } }
+.qi-hero.qi-hero-compact .qi-hero-tag { font-size: 1.25rem; color: #EFEDF5; font-weight: 600; margin: -4px 0 10px; }

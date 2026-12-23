@@ -1,4 +1,4 @@
-# QuantInvest Pro — Explication du code
+# Invest Décision — Explication du code
 
 Ce document explique les parties du code qui portent la **logique métier** de l'application. Il suit le chemin de l'utilisateur : des données de marché jusqu'à la décision, puis le suivi et les alertes. Les éléments purement visuels ne sont résumés qu'à la fin.
 

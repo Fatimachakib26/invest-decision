@@ -7,8 +7,8 @@ from components.investor_ui import disclaimer, page_header
 
 CAPTURES = Path(__file__).resolve().parents[2] / "docs" / "captures"
 
-page_header("Présentation du projet", "", "QuantInvest Pro")
-st.caption("QuantInvest Pro · projet EMSI · aide à la décision pour l'investisseur particulier à long terme")
+page_header("Présentation du projet", "", "Invest Décision")
+st.caption("Invest Décision · projet EMSI · aide à la décision pour l'investisseur particulier à long terme")
 
 st.markdown("### 1. Le problème")
 st.markdown("""

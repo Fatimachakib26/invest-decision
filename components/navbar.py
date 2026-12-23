@@ -17,7 +17,7 @@ _STATUS = {
 }
 
 
-def render_navbar(title: str, subtitle: str = "", crumb: str = "QuantInvest Pro") -> bool:
+def render_navbar(title: str, subtitle: str = "", crumb: str = "Invest Décision") -> bool:
     """Affiche la barre supérieure. Retourne True si « Actualiser » est cliqué."""
     status = st.session_state.get("data_status", {"state": "idle", "fetched_at": None})
     dot, label = _STATUS.get(status.get("state", "idle"), _STATUS["idle"])
