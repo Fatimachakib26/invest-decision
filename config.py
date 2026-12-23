@@ -1,5 +1,5 @@
 """
-QuantInvest Pro — configuration centrale.
+Invest Décision — configuration centrale.
 
 Toutes les valeurs par défaut de l'application sont définies ici, séparées du
 code métier (core/) et de l'interface (pages/, components/). Les paramètres
@@ -15,7 +15,7 @@ from pathlib import Path
 # --------------------------------------------------------------------------- #
 # Identité
 # --------------------------------------------------------------------------- #
-APP_NAME = "QuantInvest Pro"
+APP_NAME = "Invest Décision"
 TAGLINE = "Optimisation de portefeuille et analyse des risques"
 VERSION = "3.0.0"
 INSTITUTION = "EMSI — Finance quantitative avancée"

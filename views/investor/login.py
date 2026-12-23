@@ -10,8 +10,9 @@ from core.investor.accounts import Accounts
 from core.investor.profile import PROFILES
 from core.investor.projection import project
 
-html("""<div class="qi-hero qi-hero-compact"><div class="qi-hero-kicker">QuantInvest Pro · outil pédagogique</div>
-<h1>Investir à long terme, avec un assistant qui vous guide</h1>
+html("""<div class="qi-hero qi-hero-compact"><div class="qi-hero-kicker">Plateforme d'aide à la décision d'investissement · outil pédagogique</div>
+<h1>Invest Décision</h1>
+<p class="qi-hero-tag">Votre aide à la décision pour investir à long terme.</p>
 <p>Comprenez votre profil et explorez des stratégies d'investissement adaptées à vos objectifs.
 Comparez les risques et obtenez une fiche récapitulative pour préparer votre décision.</p></div>""")
 

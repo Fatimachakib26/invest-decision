@@ -1,4 +1,4 @@
-# QuantInvest Pro
+# Invest Décision
 **Smart Portfolio Optimization & Risk Analytics** — projet de Finance quantitative avancée, EMSI.
 
 Application web interactive (Streamlit) d'optimisation de portefeuille selon le modèle de

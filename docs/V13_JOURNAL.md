@@ -1,4 +1,4 @@
-# QuantInvest Pro V13 : journal des modifications
+# Invest Décision V13 : journal des modifications
 
 La V13 est livrée en 5 phases. Ce fichier est complété à la fin de chaque phase.
 

@@ -16,7 +16,7 @@ border-radius:12px;padding:14px 18px;line-height:1.6}small{color:#8E8FB5}"""
 def build_html(title: str, verdict: str, tables: dict[str, pd.DataFrame], figures: dict[str, object],
                hypotheses: list[str], sources: list[str]) -> str:
     parts = [f"<html><head><meta charset='utf-8'><title>{html.escape(title)}</title><style>{CSS}</style></head><body>",
-             f"<h1>{html.escape(title)}</h1><small>Rapport généré le {datetime.now():%d/%m/%Y à %H:%M} par QuantInvest Pro</small>",
+             f"<h1>{html.escape(title)}</h1><small>Rapport généré le {datetime.now():%d/%m/%Y à %H:%M} par Invest Décision</small>",
              f"<h2>Verdict</h2><div class='box'>{verdict}</div>"]
     for name, df in tables.items():
         parts.append(f"<h2>{html.escape(name)}</h2>{df.to_html(escape=True, border=0)}")

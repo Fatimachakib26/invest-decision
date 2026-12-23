@@ -1,4 +1,4 @@
-# QuantInvest Pro : guide utilisateur
+# Invest Décision : guide utilisateur
 
 > Outil pédagogique. Il ne passe aucun ordre et ne promet aucun rendement.
 

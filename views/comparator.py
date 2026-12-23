@@ -179,7 +179,7 @@ with c2, st.container(border=True):
                        "un écart de Sharpe statistiquement significatif (test de Memmel, seuil 5 %).")
         figs = {"Valeur de 100 investis": wealth_chart(pd.DataFrame(pr), None, 420, baseline=True),
                 "Drawdown": drawdown_chart(pd.DataFrame(pr), 300)}
-        html_doc = build_html(f"QuantInvest Pro — comparaison de portefeuilles", verdict_txt,
+        html_doc = build_html(f"Invest Décision — comparaison de portefeuilles", verdict_txt,
                               {"Indicateurs": txt_tab.T, "Pondérations": pd.DataFrame({n: library[n].weights for n in opt}).fillna(0).map(lambda v: pct(v, 1)) if opt else pd.DataFrame(),
                                "p-valeurs du test de Memmel": pv.map(lambda v: "—" if pd.isna(v) else num(v, 3))},
                               figs,
