@@ -6,11 +6,11 @@ from datetime import datetime
 
 import pandas as pd
 
-CSS = """body{font-family:Inter,Arial,sans-serif;background:#07071A;color:#E6E6F5;max-width:1100px;margin:auto;padding:24px}
-h1,h2{font-family:'Space Grotesk',Arial,sans-serif}h1{color:#C4B5FD}h2{border-bottom:1px solid #3b2a7a;padding-bottom:6px;margin-top:36px}
-table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #2a2b55;padding:6px 8px;text-align:right}
-th{background:#161743}td:first-child,th:first-child{text-align:left}.box{background:#121335;border:1px solid #3b2a7a;
-border-radius:12px;padding:14px 18px;line-height:1.6}small{color:#8E8FB5}"""
+CSS = """body{font-family:Inter,Arial,sans-serif;background:#0B0A0F;color:#EFEDF5;max-width:1100px;margin:auto;padding:24px}
+h1,h2{font-family:Sora,Arial,sans-serif}h1{color:#B57CFF}h2{border-bottom:1px solid #383344;padding-bottom:6px;margin-top:36px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #221F2B;padding:6px 8px;text-align:right}
+th{background:#19161F}td:first-child,th:first-child{text-align:left}.box{background:#121019;border:1px solid #383344;
+border-radius:12px;padding:14px 18px;line-height:1.6}small{color:#9B98AA}"""
 
 
 def build_html(title: str, verdict: str, tables: dict[str, pd.DataFrame], figures: dict[str, object],

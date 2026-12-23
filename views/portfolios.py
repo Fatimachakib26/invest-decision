@@ -130,7 +130,7 @@ with tabs[1]:
                 sens = sens.where(sens.abs() > 1e-5, 0.0)   # supprime le bruit numérique
                 zmax = max(float(sens.abs().max().max()) * 100, 1.0)
                 fig = go.Figure(go.Heatmap(z=sens.values * 100, x=sens.columns, y=sens.index, zmid=0, zmin=-zmax, zmax=zmax,
-                                           colorscale=[[0, "#F43F5E"], [0.5, "#161743"], [1, "#22D3EE"]],
+                                           colorscale=[[0, "#E879C9"], [0.5, "#19161F"], [1, "#ECD9FF"]],
                                            text=[[f"{v:+.1f}".replace(".", ",") for v in row] for row in sens.values * 100],
                                            texttemplate="%{text}", hovertemplate="%{y}<br>%{x} : %{z:+.1f} points<extra></extra>",
                                            colorbar=dict(title="points", thickness=10)))
@@ -188,7 +188,7 @@ with tabs[2]:
             mt.columns = [MONTHS[c - 1] if isinstance(c, (int, np.integer)) else c for c in mt.columns]
             z = mt.values * 100
             fig = go.Figure(go.Heatmap(z=z, x=list(mt.columns), y=[str(y) for y in mt.index], zmid=0,
-                                       colorscale=[[0, "#F43F5E"], [0.5, "#161743"], [1, "#22C55E"]],
+                                       colorscale=[[0, "#E879C9"], [0.5, "#19161F"], [1, "#B57CFF"]],
                                        text=[["" if np.isnan(v) else f"{v:+.1f}".replace(".", ",") for v in row] for row in z],
                                        texttemplate="%{text}", hovertemplate="%{y} · %{x} : %{z:+.2f} %<extra></extra>",
                                        colorbar=dict(title="%", thickness=10)))

@@ -2,7 +2,7 @@
 Thème visuel : injection du CSS global et template Plotly « quantinvest ».
 
 Tous les graphiques de l'application héritent de ce template afin de garantir
-une cohérence visuelle (fond transparent, grille discrète, palette néon).
+une cohérence visuelle (fond transparent, grille discrète, palette mauve et gris).
 """
 from __future__ import annotations
 
@@ -16,23 +16,11 @@ from config import COLORS, SERIES_COLORS, STYLE_PATH
 
 TEMPLATE_NAME = "quantinvest"
 
-# Logo vectoriel (hexagone en dégradé, inspiré de la référence) — réutilisé
-# dans la sidebar ; assets/logo.png en est la version matricielle (PDF).
+# Logo vectoriel réutilisé dans la barre du haut ; assets/logo.png en est la version matricielle.
 LOGO_SVG = """
-<svg class="qi-brand-logo" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="qiA" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#9AA0FF"/><stop offset="1" stop-color="#7C83FF"/>
-    </linearGradient>
-    <linearGradient id="qiB" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#636BF2"/><stop offset="1" stop-color="#3D45C9"/>
-    </linearGradient>
-  </defs>
-  <polygon points="32,4 56,18 32,32 8,18" fill="url(#qiA)"/>
-  <polygon points="8,18 32,32 32,60 8,46" fill="url(#qiB)"/>
-  <polygon points="56,18 56,46 32,60 32,32" fill="#2EC5D3" opacity="0.8"/>
-  <polyline points="14,42 22,36 29,40 38,28 50,22" fill="none" stroke="#fff"
-            stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
+<svg class="qi-brand-logo" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect x="5" y="5" width="54" height="54" rx="15" fill="#19161F" stroke="#B57CFF" stroke-width="4"/>
+  <circle cx="32" cy="32" r="9" fill="#ECD9FF"/>
 </svg>
 """
 
@@ -62,7 +50,7 @@ def register_plotly_template() -> None:
         gridcolor=COLORS["grid"],
         zerolinecolor=COLORS["grid"],
         linecolor=COLORS["grid"],
-        tickfont=dict(color=COLORS["muted"], size=11),
+        tickfont=dict(family="JetBrains Mono, monospace", color=COLORS["muted"], size=11),
         title=dict(font=dict(color=COLORS["muted"], size=12)),
         showspikes=True,
         spikecolor=COLORS["muted"],
@@ -80,8 +68,8 @@ def register_plotly_template() -> None:
             yaxis=axis,
             margin=dict(l=10, r=10, t=40, b=10),
             hoverlabel=dict(
-                bgcolor="#1B2130",
-                bordercolor="rgba(255,255,255,0.14)",
+                bgcolor="#19161F",
+                bordercolor="#383344",
                 font=dict(family="Inter, sans-serif", color="#fff", size=12),
             ),
             legend=dict(
@@ -90,10 +78,10 @@ def register_plotly_template() -> None:
                 orientation="h",
                 yanchor="bottom", y=1.02, xanchor="right", x=1,
             ),
-            title=dict(font=dict(family="Inter, sans-serif", size=14, color=COLORS["text"])),
+            title=dict(font=dict(family="Sora, Inter, sans-serif", size=14, color=COLORS["text"])),
             colorscale=dict(
-                sequential=[[0, "#151A24"], [0.5, "#636BF2"], [1, "#2EC5D3"]],
-                diverging=[[0, "#EF5350"], [0.5, "#151A24"], [1, "#26A69A"]],
+                sequential=[[0, "#19161F"], [0.5, "#8552CC"], [1, "#ECD9FF"]],
+                diverging=[[0, "#E879C9"], [0.5, "#19161F"], [1, "#B57CFF"]],
             ),
         )
     )

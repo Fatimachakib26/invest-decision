@@ -86,17 +86,17 @@ if plans and price_cache.get((plans[-1]["marche_code"], plans[-1]["devise"])) is
     with g1:
         if snap["objectif"] and snap["progression"] is not None:
             st.progress(min(1.0, max(0.0, snap["progression"])),
-                        text=f"🎯 Objectif : {pct(snap['progression'], 0)} de {money(snap['objectif'], c)}")
+                        text=f"Objectif : {pct(snap['progression'], 0)} de {money(snap['objectif'], c)}")
         else:
-            st.caption("🎯 Pas d'objectif chiffré : ajoutez-le dans « Analyse détaillée ».")
+            st.caption("Pas d'objectif chiffré : ajoutez-le dans « Analyse détaillée ».")
     with g2:
-        st.progress(pa["temps_ecoule"], text=f"⏳ Temps écoulé : {pa['mois']} mois sur {int(lp.get('horizon', 0)) * 12} "
+        st.progress(pa["temps_ecoule"], text=f"Temps écoulé : {pa['mois']} mois sur {int(lp.get('horizon', 0)) * 12} "
                                              f"· versé prévu {money(pa['verse_prevu'], c)}")
     if pa["alertes"]:
         for lvl, txt in pa["alertes"]:
             action_item(lvl, "Alerte", txt)
     else:
-        st.caption("🔔 Aucune alerte : répartition, baisse et données dans les seuils.")
+        st.caption("Aucune alerte : répartition, baisse et données dans les seuils.")
 
 # ------------------------------------------------------------------ 0 bis. Portefeuille réel (transactions)
 real_tx = accounts.transactions(user) if user else st.session_state.get("guest_tx", [])
@@ -127,7 +127,7 @@ for p in plans:
     pm = MARKETS[p["marche_code"]]
     for r in decisions_to_review(p, pdat["prix"], {t: pm.asset(t).nom for t in p["poids"] if t in pm.tickers}):
         reviews.append((p, r))
-ICON = {"élevée": "🔴", "moyenne": "🟠", "faible": "⚪"}
+ICON = {"élevée": ":red[●]", "moyenne": ":orange[●]", "faible": ":gray[●]"}
 if plans:
     section("Décisions à examiner", "faits, importance, options : ne rien faire est toujours une option")
 if reviews:
@@ -240,7 +240,7 @@ else:
                 with k4:
                     tile("Stratégie", p["strategie"], sub=p["profil"])
                 fig = go.Figure(go.Scatter(x=v.index, y=v, mode="lines", line=dict(color=COLORS["violet2"], width=2),
-                                           fill="tozeroy", fillcolor="rgba(124,131,255,.10)",
+                                           fill="tozeroy", fillcolor="rgba(181,124,255,.10)",
                                            hovertemplate="%{y:,.0f} " + p["devise"] + "<extra></extra>"))
                 fig.add_hline(y=p["initial"], line=dict(color=COLORS["muted"], dash="dot", width=1))
                 lo, hi = float(v.min()), float(v.max())

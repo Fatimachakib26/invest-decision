@@ -50,7 +50,7 @@ def base100_chart(prices: pd.DataFrame, benchmark: pd.Series | None = None,
         b = benchmark / benchmark.iloc[0] * 100
         fig.add_trace(go.Scatter(
             x=b.index, y=b, name=f"{benchmark.name} (référence)", mode="lines",
-            line=dict(width=3.4, color="#F1F5F9", dash="dot"),  # trait épais et clair : bien visible
+            line=dict(width=3.4, color="#FFFFFF", dash="dot"),  # trait épais et clair : bien visible
             hovertemplate=f"<b>{benchmark.name}</b><br>%{{x|%d/%m/%Y}}<br>Base 100 : %{{y:.1f}}<extra></extra>",
         ))
     if log_y:  # échelle logarithmique : des performances très différentes restent lisibles
@@ -103,7 +103,7 @@ def sparkline(series: pd.Series, up: bool, height: int = 60) -> go.Figure:
 PORTFOLIO_COLORS = {
     "Variance minimale": COLORS["cyan"],
     "Sharpe maximal": COLORS["violet2"],
-    "Équipondéré (1/N)": COLORS["amber"],
+    "Équipondéré (1/N)": COLORS["pink"],
 }
 PORTFOLIO_SYMBOLS = {"Variance minimale": "diamond", "Sharpe maximal": "star", "Équipondéré (1/N)": "square"}
 
@@ -132,7 +132,7 @@ def frontier_chart(cloud: pd.DataFrame | None, frontier: pd.DataFrame, portfolio
     if cloud is not None and len(cloud):
         fig.add_trace(go.Scatter(  # SVG (et non WebGL) : les marqueurs restent visibles au-dessus
             x=cloud["volatilite"], y=cloud["rendement"], mode="markers", name="Portefeuilles aléatoires",
-            marker=dict(size=4, color=cloud["sharpe"], colorscale=[[0, "#1E1B4B"], [0.5, "#7C3AED"], [1, "#22D3EE"]],
+            marker=dict(size=4, color=cloud["sharpe"], colorscale=[[0, "#383344"], [0.55, "#8552CC"], [1, "#ECD9FF"]],
                         opacity=0.5, colorbar=dict(title="Sharpe", thickness=10, len=0.55, x=1.02)),
             hovertemplate="Portefeuille aléatoire<br>Volatilité : %{x:.1%}<br>Rendement : %{y:.1%}"
                           "<br>Sharpe : %{marker.color:.2f}<extra></extra>",
@@ -149,7 +149,7 @@ def frontier_chart(cloud: pd.DataFrame | None, frontier: pd.DataFrame, portfolio
         fig.add_trace(go.Scatter(
             x=assets["volatilite"], y=assets["rendement"], mode="markers+text", name="Actifs individuels",
             text=list(assets.index), textposition="top center", textfont=dict(size=10, color=COLORS["muted"]),
-            marker=dict(size=7, color=COLORS["muted"], line=dict(color="#07071A", width=1)),
+            marker=dict(size=7, color=COLORS["muted"], line=dict(color="#0B0A0F", width=1)),
             customdata=sr.to_numpy(),
             hovertemplate="<b>%{text}</b><br>Rendement : %{y:.2%}<br>Volatilité : %{x:.2%}"
                           "<br>Sharpe : %{customdata:.2f}<extra></extra>",
@@ -178,7 +178,7 @@ def frontier_chart(cloud: pd.DataFrame | None, frontier: pd.DataFrame, portfolio
         fig.add_trace(go.Scatter(
             x=[p.volatility], y=[p.expected_return], mode="markers", name=label,
             marker=dict(size=19 if name == "Sharpe maximal" else 15, color=PORTFOLIO_COLORS.get(name, "#fff"),
-                        symbol=PORTFOLIO_SYMBOLS.get(name, "circle"), line=dict(color="#07071A", width=2)),
+                        symbol=PORTFOLIO_SYMBOLS.get(name, "circle"), line=dict(color="#0B0A0F", width=2)),
             hovertemplate=(f"<b>{label}</b><br>Rendement : %{{y:.2%}}<br>Volatilité : %{{x:.2%}}<br>Sharpe : "
                            + f"{p.sharpe:.2f}".replace(".", ",") + "<br>" + _weights_hover(p.weights)
                            + "<extra></extra>"),
@@ -187,7 +187,7 @@ def frontier_chart(cloud: pd.DataFrame | None, frontier: pd.DataFrame, portfolio
             fig.add_annotation(x=p.volatility, y=p.expected_return, text=label, showarrow=True, arrowhead=0,
                                ax=-60 if name == "Équipondéré (1/N)" else 50, ay=-28 if name != "Variance minimale" else 28,
                                font=dict(size=11, color=PORTFOLIO_COLORS.get(name, "#fff")),
-                               arrowcolor=PORTFOLIO_COLORS.get(name, "#fff"), bgcolor="rgba(7,7,26,0.75)")
+                               arrowcolor=PORTFOLIO_COLORS.get(name, "#fff"), bgcolor="rgba(11,10,15,0.8)")
     _pct_axes(fig)
     fig.update_xaxes(range=[0, x_hi])
     fig.update_yaxes(range=[y_lo, y_hi])
@@ -200,7 +200,7 @@ def donut_chart(weights: pd.Series, height: int = 320) -> go.Figure:
     colors = asset_colors(list(weights.index))
     fig = go.Figure(go.Pie(
         labels=w.index, values=w.values, hole=0.62, sort=False,
-        marker=dict(colors=[colors[a] for a in w.index], line=dict(color="#07071A", width=2)),
+        marker=dict(colors=[colors[a] for a in w.index], line=dict(color="#0B0A0F", width=2)),
         textinfo="label+percent", textfont=dict(size=12),
         hovertemplate="<b>%{label}</b><br>Poids : %{percent}<extra></extra>",
     ))
@@ -211,10 +211,9 @@ def donut_chart(weights: pd.Series, height: int = 320) -> go.Figure:
 def corr_heatmap(corr: pd.DataFrame, height: int = 380) -> go.Figure:
     fig = go.Figure(go.Heatmap(
         z=corr.values, x=corr.columns, y=corr.index, zmin=0, zmax=1,  # actions : corrélations positives
-        colorscale=[[0, "#0B0B24"], [0.4, "#1E1B4B"], [0.55, "#33207A"], [0.65, "#5B21B6"], [0.75, "#7C3AED"],
-                    [0.9, "#A21CAF"], [1, "#C026D3"]],
+        colorscale=[[0, "#19161F"], [0.5, "#4A3569"], [1, "#B57CFF"]],
         text=[[f"{v:.2f}".replace(".", ",") for v in row] for row in corr.values], texttemplate="%{text}",
-        textfont=dict(color="#FFFFFF", size=11),
+        textfont=dict(size=11),
         hovertemplate="%{y} / %{x}<br>Corrélation : %{z:.2f}<extra></extra>",
         colorbar=dict(thickness=10, tickvals=[0, 0.25, 0.5, 0.75, 1], ticktext=["0", "0,25", "0,5", "0,75", "1"]),
     ))
@@ -249,7 +248,7 @@ def add_crisis_bands(fig: go.Figure, crises: list[tuple[str, str, str]], index: 
         a, b = pd.Timestamp(a), pd.Timestamp(b)
         if b < index[0] or a > index[-1]:
             continue
-        fig.add_vrect(x0=max(a, index[0]), x1=min(b, index[-1]), fillcolor="rgba(142,143,181,0.18)",
+        fig.add_vrect(x0=max(a, index[0]), x1=min(b, index[-1]), fillcolor="rgba(169,163,194,0.14)",
                       line_width=0, layer="below", annotation_text=label, annotation_position="top left",
                       annotation_font=dict(size=10, color=COLORS["muted"]))
 
@@ -296,7 +295,7 @@ def distribution_chart(r: pd.Series, var_hist: float, var_param: float, height: 
 # =========================================================================== #
 # Backtests
 # =========================================================================== #
-STRAT_COLORS = [COLORS["amber"], COLORS["cyan"], COLORS["violet2"], COLORS["pink"], COLORS["up"]]
+STRAT_COLORS = [COLORS["pink"], COLORS["cyan"], COLORS["violet2"], COLORS["amber"], COLORS["blue"]]
 
 
 def strategy_colors(names: list[str]) -> dict[str, str]:
@@ -306,9 +305,9 @@ def strategy_colors(names: list[str]) -> dict[str, str]:
         if n in known:
             out[n] = known[n]
         elif n.startswith("Équipondéré"):
-            out[n] = COLORS["amber"]
+            out[n] = COLORS["pink"]
         else:
-            out[n] = [COLORS["cyan"], COLORS["violet2"], COLORS["pink"], COLORS["up"]][i % 4]
+            out[n] = [COLORS["violet2"], COLORS["cyan"], COLORS["amber"], COLORS["blue"]][i % 4]
             i += 1
     return out
 
@@ -325,7 +324,7 @@ def wealth_chart(returns: pd.DataFrame, benchmark: pd.Series | None = None, heig
     if benchmark is not None:
         v = start_value * (1 + benchmark).cumprod()
         fig.add_trace(go.Scatter(x=v.index, y=v, mode="lines", name=f"{benchmark.name} (référence)",
-                                 line=dict(width=1.6, color="#94A3B8", dash="dot"),
+                                 line=dict(width=1.6, color="#FFFFFF", dash="dot"),
                                  hovertemplate=f"<b>{benchmark.name}</b><br>%{{x|%d/%m/%Y}}<br>Valeur : %{{y:.1f}}<extra></extra>"))
     if crises:
         add_crisis_bands(fig, crises, returns.index)
@@ -398,7 +397,7 @@ def realized_frontier_chart(fr: pd.DataFrame, points: pd.DataFrame, height: int 
                           f"<br>Sharpe : {row['sharpe']:.2f}<extra></extra>".replace(f"{row['sharpe']:.2f}", f"{row['sharpe']:.2f}".replace(".", ","))))
         fig.add_trace(go.Scatter(
             x=[row["volatilite_realisee"]], y=[row["rendement_realise"]], mode="markers", name=f"{label} · réalisé",
-            marker=dict(size=14, symbol=sym, color=color, line=dict(color="#07071A", width=1.5)),
+            marker=dict(size=14, symbol=sym, color=color, line=dict(color="#0B0A0F", width=1.5)),
             hovertemplate=f"<b>{label} — réalisé</b><br>Rendement : %{{y:.2%}}<br>Volatilité : %{{x:.2%}}"
                           f"<br>Sharpe : {row['sharpe_realise']:.2f}<extra></extra>".replace(f"{row['sharpe_realise']:.2f}", f"{row['sharpe_realise']:.2f}".replace(".", ","))))
         fig.add_annotation(x=row["volatilite_realisee"], y=row["rendement_realise"], ax=row["volatilite"],
@@ -419,7 +418,7 @@ def two_frontiers_chart(a, b, label_a: str, label_b: str, height: int = 480) -> 
         ms_ret = float(u.max_sharpe_weights @ u.est.mu)
         ms_vol = float(np.sqrt(u.max_sharpe_weights @ u.est.cov @ u.max_sharpe_weights))
         fig.add_trace(go.Scatter(x=[ms_vol], y=[ms_ret], mode="markers", name=f"Sharpe maximal · {label}",
-                                 marker=dict(size=16, symbol="star", color=color, line=dict(color="#07071A", width=1.5)),
+                                 marker=dict(size=16, symbol="star", color=color, line=dict(color="#0B0A0F", width=1.5)),
                                  hovertemplate=f"<b>Sharpe maximal · {label}</b><br>Rendement : %{{y:.2%}}<br>"
                                                f"Volatilité : %{{x:.2%}}<br>Sharpe : " + f"{u.sharpe_announced:.2f}".replace(".", ",")
                                                + "<extra></extra>"))
@@ -440,7 +439,7 @@ def sensitivity_heatmap(grid: pd.DataFrame, ref: float, height: int = 380) -> go
     fig = go.Figure(go.Heatmap(
         z=z, x=[f"{round(c * 100)} %" for c in grid.columns],
         y=[f"{w} séances" for w in grid.index], text=text, texttemplate="%{text}", textfont=dict(size=14),
-        zmid=ref, colorscale=[[0, "#F43F5E"], [0.5, "#161743"], [1, "#22D3EE"]],
+        zmid=ref, colorscale=[[0, "#E879C9"], [0.5, "#19161F"], [1, "#B57CFF"]],
         colorbar=dict(title="Sharpe", thickness=10),
         hovertemplate="Fenêtre : %{y}<br>Plafond : %{x}<br>Sharpe hors échantillon : %{text}<extra></extra>",
     ))

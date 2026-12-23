@@ -21,12 +21,12 @@ st.markdown("""
 
 st.markdown("### 2. Le fonctionnement")
 c = st.columns(4)
-for col, (t, d) in zip(c, [("🙋 Questions", "Huit questions, une par écran, sans compte ni jargon."),
-                           ("🧪 Stratégies testées", "Trois stratégies testées sur des périodes passées jamais vues, "
+for col, (t, d) in zip(c, [("Questions", "Huit questions, une par écran, sans compte ni jargon."),
+                           ("Stratégies testées", "Trois stratégies testées sur des périodes passées jamais vues, "
                                                     "frais et change compris, comparées à des repères simples."),
-                           ("📈 Scénarios", "Deux méthodes de projection : défavorable, médian, favorable — "
+                           ("Scénarios", "Deux méthodes de projection : défavorable, médian, favorable — "
                                            "jamais une promesse."),
-                           ("🧾 Décision", "Une page de résultat, puis un plan enregistré et suivi.")]):
+                           ("Décision", "Une page de résultat, puis un plan enregistré et suivi.")]):
     col.markdown(f"**{t}**\n\n{d}")
 
 st.markdown("### 3. Résultats clés")

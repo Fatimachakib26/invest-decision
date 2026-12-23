@@ -4,7 +4,7 @@ from __future__ import annotations
 import streamlit as st
 
 from components.investor_ui import disclaimer, load_market, money
-from components.simple_ui import allocation
+from components.simple_ui import allocation, hero, panel_title
 from components.theme import html
 from core.investor.accounts import Accounts
 from core.investor.markets import MARKETS
@@ -34,37 +34,48 @@ def empty() -> None:
 
 
 def overview() -> None:
-    html(f'<h1 class="s-h1 sm">Bonjour {name}</h1>')
     p = plans[-1]
     if len(plans) > 1:
         labels = {q["id"]: f"Plan du {q['enregistre_le'][8:10]}/{q['enregistre_le'][5:7]}/{q['enregistre_le'][:4]} · "
                            f"{money(q['initial'], q['devise'])}" for q in reversed(plans)}
-        pick = st.selectbox("Plan", list(labels), format_func=labels.get, label_visibility="collapsed")
+        with st.container(key="pick_plan"):
+            pick = st.selectbox("Plan", list(labels), format_func=labels.get, label_visibility="collapsed")
         p = next(q for q in plans if q["id"] == pick)
     c, m = p["devise"], MARKETS[p["marche_code"]]
     d = load_market(p["marche_code"], c)
     if d is None:
+        html(f'<h1 class="s-h1 sm">Bonjour {name}</h1>')
         return
     s = snapshot(p, d["prix"])
-    with st.container(border=True):
-        if s["valeur"] is None:
-            html(f'<div class="s-label">Montant du plan</div><div class="s-value">{money(p["initial"], c)}</div>'
-                 '<p class="s-sub">Le suivi de valeur commence à la prochaine séance de bourse.</p>')
-        else:
-            gain = s["gain_net"]
-            html(f'<div class="s-label">Valeur estimée aujourd\'hui</div><div class="s-value">{money(s["valeur"], c)}</div>'
-                 f'<p class="s-sub"><b class="{"qi-up" if gain >= 0 else "qi-down"}">{"+" if gain >= 0 else ""}{money(gain, c)}</b> '
-                 f'depuis le {p["enregistre_le"][8:10]}/{p["enregistre_le"][5:7]}/{p["enregistre_le"][:4]}, hors versements mensuels</p>')
-        nd, amount = s["prochain_versement"]
-        if amount:
-            html(f'<div class="s-next">Prochain versement prévu : <b>{money(amount, c)}</b> le {nd:%d/%m/%Y}</div>')
+    day = f'{p["enregistre_le"][8:10]}/{p["enregistre_le"][5:7]}/{p["enregistre_le"][:4]}'
+    if s["valeur"] is None:
+        lead = "Le suivi de valeur commence à la prochaine séance de bourse."
+        tiles = [("Montant du plan", money(p["initial"], c), f"enregistré le {day}")]
+    else:
+        gain = s["gain_net"]
+        lead = f"Votre plan est suivi depuis le {day}. Les gains sont calculés hors versements mensuels."
+        tiles = [("Valeur estimée aujourd'hui", money(s["valeur"], c), "cours de clôture"),
+                 ("Gain ou perte", f'<em class="{"qi-up" if gain >= 0 else "qi-down"}">{"+" if gain >= 0 else ""}{money(gain, c)}</em>',
+                  f"depuis le {day}")]
+    nd, amount = s["prochain_versement"]
+    if amount:
+        tiles.append(("Prochain versement", money(amount, c), f"prévu le {nd:%d/%m/%Y}"))
+    if years := int(p.get("horizon") or 0):
+        tiles.append(("Durée prévue", f'{years} an{"s" if years > 1 else ""}', "choisie dans votre plan"))
+    hero("Mon plan", f"Bonjour {name}", lead, tiles)
 
     known = {a.ticker for a in m.assets}
     names = {t: SIMPLE_NAMES.get(t, m.asset(t).nom) for t in p["poids"] if t in known}
     kinds = {a["id"].split(":")[0]: a for a in plan_alerts(p, d["prix"], names)}
     kind = next((k for k in ADVICE if k in kinds), None)
-    html('<h2 class="s-h2">À faire</h2>')
-    with st.container(border=True):
+    with st.container(key="cols_home"):
+        left, right = st.columns([1.7, 1])
+    with left.container(border=True, height="stretch"):
+        panel_title("Ma répartition", "Part de chaque placement dans la somme de départ")
+        allocation([{"nom": names.get(t, t), "classe": m.asset(t).classe if t in known else "", "part": w,
+                     "montant": p["initial"] * w} for t, w in sorted(p["poids"].items(), key=lambda x: -x[1])], c)
+    with right.container(border=True, height="stretch"):
+        panel_title("À faire")
         if kind:
             title, text = ADVICE[kind]
             html(f'<div class="s-todo warn"><b>{title}</b><p>{text}</p></div>')
@@ -72,23 +83,18 @@ def overview() -> None:
                 st.markdown(kinds[kind]["texte"])
         else:
             html('<div class="s-todo"><b>Rien pour le moment</b><p>Votre plan suit son cours. Continuez vos versements.</p></div>')
-    html('<h2 class="s-h2">Ma répartition</h2>')
-    with st.container(border=True):
-        allocation([{"nom": names.get(t, t), "classe": m.asset(t).classe if t in known else "", "part": w,
-                     "montant": p["initial"] * w} for t, w in sorted(p["poids"].items(), key=lambda x: -x[1])], c)
-    a, b = st.columns(2)
-    if a.button("Modifier ce plan", width="stretch"):
-        ss["follow_id"] = p["id"]
-        st.switch_page("views/investor/follow.py")
-    if b.button("Noter mes achats réels", width="stretch"):
-        st.switch_page("views/investor/portfolio.py")
+        if st.button("Modifier ce plan", width="stretch"):
+            ss["follow_id"] = p["id"]
+            st.switch_page("views/investor/follow.py")
+        if st.button("Noter mes achats réels", width="stretch"):
+            st.switch_page("views/investor/portfolio.py")
     st.caption("Valeur simulée à partir des cours de clôture : seuls vos achats réels, chez votre banque, comptent."
                + (" Données fictives." if ss.get("demo") else ""))
 
 
-with st.container(key="narrow_dash"):
+with st.container(key="wide_dash" if plans else "narrow_dash"):
     if ss.get("flash"):
-        st.toast(ss.pop("flash"), icon="✅")
+        st.toast(ss.pop("flash"), icon=":material/check_circle:")
     if plans:
         overview()
     else:

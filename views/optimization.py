@@ -141,7 +141,7 @@ with tabs[1]:
         which = st.radio("Portefeuille", [MAX_SHARPE, MIN_VAR], horizontal=True, key="cap_cmp")
         cmp_df = pd.DataFrame({f"Avec plafond {pct(cap, 0)}": res.portfolios[which].weights,
                                "Sans plafond": res_free.portfolios[which].weights})
-        st.plotly_chart(grouped_bars(cmp_df, 340, colors=["#A855F7", "#22D3EE"], y_title="Poids"),
+        st.plotly_chart(grouped_bars(cmp_df, 340, colors=["#B57CFF", "#ECD9FF"], y_title="Poids"),
                         width="stretch", config=PLOTLY_CONFIG)
         free, capd = res_free.portfolios[which], res.portfolios[which]
         top = free.weights.idxmax()
@@ -184,7 +184,7 @@ with tabs[2]:
         tgt = target_portfolio(est.mu, est.cov, rf, params.weight_min, cap, target_vol=tv)
         fig_f = frontier_chart(cl, fr, ports, rf, 560, assets=pd.DataFrame({"rendement": est.mu, "volatilite": est.vol}))
         fig_f.add_trace(go.Scatter(x=[tgt.volatility], y=[tgt.expected_return], mode="markers", name="Cible",
-                                   marker=dict(size=16, symbol="x", color="#F43F5E", line=dict(width=2)),
+                                   marker=dict(size=16, symbol="x", color="#E879C9", line=dict(width=2)),
                                    hovertemplate="Cible<br>Rendement : %{y:.2%}<br>Volatilité : %{x:.2%}<extra></extra>"))
         ev_f = st.plotly_chart(fig_f, width="stretch", config=PLOTLY_CONFIG, on_select="rerun", selection_mode="points",
                                key="front_click")
@@ -287,7 +287,7 @@ with tabs[4]:
         which = st.radio("Portefeuille", [MAX_SHARPE, MIN_VAR], horizontal=True, key="lw_cmp")
         cmp_df = pd.DataFrame({"Covariance empirique": sp.portfolios[which].weights,
                                "Ledoit-Wolf": lw.portfolios[which].weights})
-        st.plotly_chart(grouped_bars(cmp_df, 320, colors=["#22D3EE", "#A855F7"], y_title="Poids"),
+        st.plotly_chart(grouped_bars(cmp_df, 320, colors=["#ECD9FF", "#B57CFF"], y_title="Poids"),
                         width="stretch", config=PLOTLY_CONFIG)
         cols = ["Rendement annualisé", "Volatilité annualisée", "Sharpe", "Drawdown maximal"]
         tab = pd.concat({"Empirique": sp.metrics_test.loc[[MIN_VAR, MAX_SHARPE], cols],
@@ -360,8 +360,8 @@ with tabs[5]:
                         f" Pour le même rendement espéré ({pct(target, 1)}), la volatilité passe de {pct(v6, 1)} à "
                         f"<b>{pct(v8, 1)}</b> ({num(100 * (v8 - v6), 1, signed=True)} points).")
                 explain(
-                    "La courbe cyan (8 actifs) se situe au-dessus et à gauche de la violette : pour chaque niveau de "
-                    "risque, on peut viser plus de rendement. Les points orange sont les actifs ajoutés.",
+                    "La courbe lilas (8 actifs) se situe au-dessus et à gauche de la mauve : pour chaque niveau de "
+                    "risque, on peut viser plus de rendement. Les points gris lilas sont les actifs ajoutés.",
                     f"La corrélation moyenne passe de {num(u6.mean_corr)} à <b>{num(u8.mean_corr)}</b>.{gain} "
                     f"Le Sharpe maximal place {pct(added_w, 0)} du capital dans TLT et GLD ; son Sharpe annoncé passe de "
                     f"{num(u6.sharpe_announced)} à {num(u8.sharpe_announced)}, et en test de {num(u6.sharpe_test)} "
@@ -426,7 +426,7 @@ with tabs[6]:
         with c1, st.container(border=True):
             section("Poids avant / après")
             st.plotly_chart(grouped_bars(pd.DataFrame({"Avant": before.weights, "Après": after.weights}), 320,
-                                         colors=["#8E8FB5", "#A855F7"], y_title="Poids"), width="stretch", config=PLOTLY_CONFIG)
+                                         colors=["#9B98AA", "#B57CFF"], y_title="Poids"), width="stretch", config=PLOTLY_CONFIG)
         with c2, st.container(border=True):
             section("Indicateurs avant / après")
             comp = pd.DataFrame({"Avant": [before.expected_return, before.volatility, before.sharpe,

@@ -51,7 +51,7 @@ def detail(t: str) -> None:
     c2.metric("Pire baisse", pct(f["pire"], 0))
     c3.metric("Risque", risk_level(f["vol"]))
     view = s.iloc[-1260:]
-    fig = go.Figure(go.Scatter(x=view.index, y=view, line=dict(color="#7C83FF", width=2),
+    fig = go.Figure(go.Scatter(x=view.index, y=view, line=dict(color="#B57CFF", width=2),
                                hovertemplate="%{x|%d/%m/%Y} : %{y:,.2f} " + ccy + "<extra></extra>"))
     fig.update_layout(height=240, margin=dict(l=0, r=0, t=6, b=0), xaxis=dict(showgrid=False, tickformat="%m/%Y", nticks=6),
                       yaxis=dict(nticks=4))
@@ -81,7 +81,7 @@ def rows(tickers: list[str]) -> None:
                       help="Retirer de mes favoris" if t in starred else "Ajouter à mes favoris")
 
 
-with st.container(key="narrow_assets"):
+with st.container(key="wide_assets"):
     html('<h1 class="s-h1 sm">Les placements</h1><p class="s-lead">Du plus calme au plus risqué. '
          'Un bon plan en mélange plusieurs.</p>')
     if ccy == "MAD":
@@ -91,9 +91,11 @@ with st.container(key="narrow_assets"):
         prices = trim_incomplete(d["prix"], d.get("natifs"))
         t1, t2 = st.tabs(["Paniers de placements", "Actions d'une seule entreprise"])
         with t1:
-            rows([t for t in m.etfs() if t in prices.columns])
+            with st.container(key="grid_etfs"):
+                rows([t for t in m.etfs() if t in prices.columns])
         with t2:
             st.caption("Plus risqué : si l'entreprise va mal, tout votre argent baisse avec elle.")
-            rows([t for t in m.stocks() if t in prices.columns])
+            with st.container(key="grid_stocks"):
+                rows([t for t in m.stocks() if t in prices.columns])
         st.page_link("views/investor/explorer.py", label="Recherche avancée et import de données", icon=":material/search:")
     disclaimer()

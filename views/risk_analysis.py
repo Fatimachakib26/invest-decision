@@ -91,7 +91,7 @@ with tabs[1]:
         jb = sps.jarque_bera(r)
         extreme = float((r < r.mean() - 3 * r.std()).mean())
         explain(
-            "L'histogramme montre la fréquence de chaque rendement ; la courbe cyan est la loi normale de même "
+            "L'histogramme montre la fréquence de chaque rendement ; la courbe lilas est la loi normale de même "
             "moyenne et de même écart-type (hypothèse du modèle de Markowitz et de VaR.py). Les lignes verticales "
             "marquent les deux VaR à 95 %.",
             f"Asymétrie {num(skew)} et excès de kurtosis <b>{num(kurt)}</b> (0 pour une loi normale) : "
@@ -188,10 +188,10 @@ with tabs[3]:
         cone, p_loss = monte_carlo(mu_a, sig_a)
         fig = base_figure("", 360)
         fig.add_trace(go.Scatter(x=cone.index, y=cone["P95"], line=dict(width=0), showlegend=False, hoverinfo="skip"))
-        fig.add_trace(go.Scatter(x=cone.index, y=cone["P5"], fill="tonexty", fillcolor="rgba(168,85,247,0.2)",
+        fig.add_trace(go.Scatter(x=cone.index, y=cone["P5"], fill="tonexty", fillcolor="rgba(181,124,255,0.2)",
                                  line=dict(width=0), name="Entre 5 % et 95 %"))
-        fig.add_trace(go.Scatter(x=cone.index, y=cone["P50"], line=dict(color="#A855F7", width=2.5), name="Médiane"))
-        fig.add_hline(y=100, line=dict(color="#8E8FB5", dash="dot"))
+        fig.add_trace(go.Scatter(x=cone.index, y=cone["P50"], line=dict(color="#B57CFF", width=2.5), name="Médiane"))
+        fig.add_hline(y=100, line=dict(color="#9B98AA", dash="dot"))
         fig.update_layout(xaxis_title="Séances", yaxis_title="Valeur de 100 investis", hovermode="x unified")
         st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
         explain("Chaque trajectoire tire 252 rendements quotidiens d'une loi normale de moyenne μ/252 et d'écart-type "

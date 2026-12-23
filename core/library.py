@@ -18,11 +18,11 @@ from core.portfolio import buy_and_hold_returns
 from core.returns import Estimates
 
 FIXED_COLORS = {
-    MIN_VAR: "#22D3EE", MAX_SHARPE: "#A855F7", EQUAL: "#F59E0B",
-    "Variance minimale (Ledoit-Wolf)": "#14B8A6", "Sharpe maximal (Ledoit-Wolf)": "#EC4899",
-    "Parité de risque": "#22C55E", "SPY": "#E2E8F0",
+    MIN_VAR: "#ECD9FF", MAX_SHARPE: "#B57CFF", EQUAL: "#E879C9",
+    "Variance minimale (Ledoit-Wolf)": "#D3CFE0", "Sharpe maximal (Ledoit-Wolf)": "#8552CC",
+    "Parité de risque": "#A9A3C2", "SPY": "#FFFFFF",
 }
-CUSTOM_PALETTE = ["#60A5FA", "#F97316", "#E879F9", "#FACC15", "#818CF8", "#2DD4BF", "#FB7185", "#A3E635"]
+CUSTOM_PALETTE = ["#6F7284", "#F6B9E4", "#CBA3FF", "#9C4C87", "#D3CFE0", "#4F4A66", "#A9A3C2", "#8552CC"]
 TYPES = {"automatique": "Optimisé automatiquement", "personnalise": "Construit à la main",
          "cible": "Cible sur la frontière", "reference": "Indice de référence", "frontiere": "Point de la frontière"}
 
@@ -69,7 +69,7 @@ def automatic(est_sample: Estimates, est_lw: Estimates, rf: float, lo: float, hi
                           parametres=params_dict(est, rf, lo, hi_ if name != "Parité de risque" else 1.0, objectif))
     if benchmark:
         out[benchmark] = Entry(benchmark, {benchmark: 1.0}, "reference", "Indice de référence (ETF S&P 500)",
-                               FIXED_COLORS.get(benchmark, "#E2E8F0"), parametres={"objectif": "reference"})
+                               FIXED_COLORS.get(benchmark, "#FFFFFF"), parametres={"objectif": "reference"})
     return out
 
 

@@ -7,7 +7,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from components.investor_ui import assistant, disclaimer, load_market, money, page_header, pct, takeaway
+from components.investor_ui import assistant, disclaimer, load_market, money, page_header, pct, signed, takeaway
 from components.market_charts import bar_ranking, price_chart
 from config import COLORS
 from core.investor.accounts import Accounts
@@ -58,7 +58,7 @@ pj = projection_for(plan, new_monthly, int(new_h))
 old = projection_for(plan, plan["mensuel"], int(new_h))
 r_new, r_old = pj.resume.loc[int(new_h)], old.resume.loc[int(new_h)]
 c2.metric(f"Valeur médiane dans {new_h} ans", money(r_new["Médian"], c),
-          money(r_new["Médian"] - r_old["Médian"], c) if new_monthly != plan["mensuel"] else None)
+          signed(money(r_new["Médian"] - r_old["Médian"], c)) if new_monthly != plan["mensuel"] else None)
 c2.caption(f"Scénarios : défavorable {money(r_new['Pessimiste (10 %)'], c)} · favorable "
            f"{money(r_new['Optimiste (90 %)'], c)}, pour {money(r_new['Total versé'], c)} versés. Ce ne sont pas des promesses.")
 if (new_monthly != plan["mensuel"] or new_h != plan["horizon"]) and c1.button("Enregistrer la modification", type="primary"):
@@ -89,7 +89,7 @@ else:
     value_now = plan["initial"] * growth
     m1, m2, m3 = st.columns(3)
     m1.metric("Valeur estimée de l'investissement initial", money(value_now, c),
-              pct(growth - 1, 1, True))
+              signed(pct(growth - 1, 1, True)))
     m2.metric("Écart maximal", pct(dr["Écart"].abs().max(), 1))
     m3.metric("Depuis", f"{since.index[0]:%d/%m/%Y}")
     # Analyse du portefeuille : valeur, baisse depuis le sommet, contribution de chaque placement
@@ -116,7 +116,7 @@ else:
     st.plotly_chart(fig, width="stretch")
     big = dr[dr["Écart"].abs() > 0.05]
     if big.empty:
-        assistant("✅ Votre portefeuille reste proche de l'allocation choisie (aucun écart de plus de 5 points). "
+        assistant("✓ Votre portefeuille reste proche de l'allocation choisie (aucun écart de plus de 5 points). "
                     "Rien à faire : continuez vos versements.")
     else:
         trades = pd.DataFrame({
@@ -124,7 +124,7 @@ else:
             "Écart": dr["Écart"].map(lambda v: pct(v, 1, True)).values,
             "À acheter (+) ou vendre (−)": ((dr["Poids choisi"] - dr["Poids actuel"]) * value_now)
             .map(lambda v: money(v, c)).values})
-        assistant(f"⚠️ {', '.join(big.index)} s'écarte(nt) de plus de 5 points de la part choisie : il est temps de "
+        assistant(f"△ {', '.join(big.index)} s'écarte(nt) de plus de 5 points de la part choisie : il est temps de "
                     "**rééquilibrer**. Le plus simple : orienter vos prochains versements vers les placements en retard, "
                     "ou acheter et vendre les montants ci-dessous.")
         st.dataframe(trades, hide_index=True, width="stretch")
@@ -134,16 +134,16 @@ st.subheader("3. Alertes")
 mk = MARKETS[plan["marche_code"]]
 now_alerts = plan_alerts(plan, prices, {t: mk.asset(t).nom for t in plan["poids"] if t in {a.ticker for a in mk.assets}})
 if now_alerts:
-    st.warning("\n\n".join(f"**{a['titre']}** : {a['texte']}" for a in now_alerts), icon="🔔")
+    st.warning("\n\n".join(f"**{a['titre']}** : {a['texte']}" for a in now_alerts), icon=":material/notifications:")
 else:
-    st.success("Aucune alerte sur ce plan.", icon="🔔")
+    st.success("Aucune alerte sur ce plan.", icon=":material/notifications:")
 st.page_link("views/investor/account.py", label="Me prévenir par e-mail", icon=":material/notifications:")
 
 st.subheader("4. Ma fiche")
 b1, b2 = st.columns(2)
-b1.download_button("📄 Télécharger la fiche de décision", build_sheet(plan),
+b1.download_button("Télécharger la fiche de décision", build_sheet(plan),
                    file_name=f"fiche_{plan['enregistre_le'][:10]}.html", mime="text/html", width="stretch")
-with b2.popover("🗑️ Supprimer ce plan", width="stretch"):
+with b2.popover("Supprimer ce plan", width="stretch"):
     st.write("La suppression est définitive.")
     if st.button("Confirmer la suppression", type="primary"):
         accounts.delete_plan(user, plan["id"])

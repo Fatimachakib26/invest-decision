@@ -93,7 +93,7 @@ fmt["Dernier"] = lambda v: money(v, ccy, 2)
 def color(v):
     if not isinstance(v, (int, float)) or pd.isna(v):
         return ""
-    return "color: #26A69A" if v > 0 else "color: #EF5350" if v < 0 else ""
+    return "color: #B57CFF" if v > 0 else "color: #E879C9" if v < 0 else ""
 
 
 styled = tab.style.format(fmt).map(color, subset=["1J", "1S", "1M", "YTD", "1A", "5A"])

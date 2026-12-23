@@ -23,12 +23,13 @@ GROUPS = {
                    ("method.py", "Méthode et calculs", ":material/calculate:"),
                    ("presentation.py", "Présentation du projet", ":material/slideshow:")],
 }
-with st.container(key="narrow_tools"):
+with st.container(key="wide_tools"):
     html('<h1 class="s-h1 sm">Plus d\'outils</h1><p class="s-lead">Pour aller plus loin. Rien ici n\'est nécessaire '
          'pour faire votre plan.</p>')
-    for title, items in GROUPS.items():
-        html(f'<h2 class="s-h2">{title}</h2>')
-        with st.container(border=True, key=f"tools_{title.split()[0].lower()}"):
-            for path, label, icon in items:
-                st.page_link(V + path, label=label, icon=icon)
+    with st.container(key="grid_tools"):
+        for title, items in GROUPS.items():
+            with st.container(border=True, key=f"tools_{title.split()[0].lower()}"):
+                html(f'<h2 class="m-panel">{title}</h2>')
+                for path, label, icon in items:
+                    st.page_link(V + path, label=label, icon=icon)
     disclaimer()

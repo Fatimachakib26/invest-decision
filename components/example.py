@@ -4,7 +4,7 @@ from __future__ import annotations
 import plotly.graph_objects as go
 import streamlit as st
 
-from components.investor_ui import money, pct, takeaway
+from components.investor_ui import money, pct, signed, takeaway
 from config import COLORS
 from core.investor.insights import risk_level
 from core.investor.profile import PROFILES
@@ -37,9 +37,9 @@ def _loss_check(loss: str, p) -> None:
     gap = loss_gap(p.perte_max, ACCEPTED[loss]) if loss != "Plus de 20 %" else loss_gap(p.perte_max, 0.35)
     if gap["depasse"]:
         st.error(f"{gap['texte']}. Même le profil le plus prudent peut baisser de {pct(p.perte_max, 0)} : "
-                 "la part que Salma ne peut pas risquer doit rester sur un compte ou un dépôt sans risque.", icon="⛔")
+                 "la part que Salma ne peut pas risquer doit rester sur un compte ou un dépôt sans risque.", icon=":material/block:")
     else:
-        st.success(f"✅ Cohérent : baisse possible du profil {pct(p.perte_max, 0)} ≤ perte acceptée "
+        st.success(f"✓ Cohérent : baisse possible du profil {pct(p.perte_max, 0)} ≤ perte acceptée "
                    f"{'plus de 20 %' if loss == 'Plus de 20 %' else loss}.")
 
 
@@ -51,7 +51,7 @@ def render_example(prefix: str = "ex") -> None:
     """Affiche la démonstration guidée. Les boutons de fin sont gérés par la page appelante."""
     k = f"{prefix}_step"
     i = st.session_state.setdefault(k, 0)
-    st.markdown("#### 👩 Démonstration : Salma, 32 ans (personnage fictif)")
+    st.markdown("#### Démonstration : Salma, 32 ans (personnage fictif)")
     st.progress((i + 1) / len(STEPS), text=f"Étape {i + 1} sur {len(STEPS)} — {STEPS[i]} · environ 2 minutes en tout")
     # Valeurs conservées hors des widgets (Streamlit efface la clé d'un widget qui n'est plus affiché)
     amount = st.session_state.setdefault(f"{prefix}_v_amt", 20_000)
@@ -99,7 +99,7 @@ def render_example(prefix: str = "ex") -> None:
             a, b, c = st.columns(3)
             for col, lab, v in [(a, "Défavorable (1 sur 10)", r["Pessimiste (10 %)"]), (b, "Médian", r["Médian"]),
                                 (c, "Favorable (1 sur 10)", r["Optimiste (90 %)"])]:
-                col.metric(lab, money(v, "MAD"), money(v - amount, "MAD"))
+                col.metric(lab, money(v, "MAD"), signed(money(v - amount, "MAD")))
             takeaway(f"Dans {years} ans, trois scénarios possibles, frais déduits "
                      f"({money(r['Frais payés (médian)'], 'MAD')}). Ce ne sont pas des promesses.")
         elif i == 4:

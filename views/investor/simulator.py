@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from components.investor_ui import disclaimer, load_market, money, page_header, pct, takeaway
+from components.investor_ui import disclaimer, load_market, money, page_header, pct, signed, takeaway
 from config import COLORS
 from core.investor.accounts import Accounts
 from core.investor.cases import CASES, COMMON, profile_of
@@ -33,14 +33,14 @@ def _load_case() -> None:
         ss[f"sim_w_{cl}"] = int(round(c["weights"].get(cl, 0) * 100))
 
 
-st.selectbox("🎓 Cas de présentation (facultatif)", ["—", *CASES], key="sim_case", on_change=_load_case,
+st.selectbox("Cas de présentation (facultatif)", ["—", *CASES], key="sim_case", on_change=_load_case,
              format_func=lambda k: "Mes propres paramètres" if k == "—" else CASES[k]["titre"],
              help="Trois cas comparables : 50 000 MAD + 1 000 MAD/mois pendant 10 ans, objectif 220 000 MAD. "
                   "Seules les réponses sur le risque changent.")
 if ss.get("sim_case") in CASES:
     _c = CASES[ss["sim_case"]]
     st.info(f"**{_c['titre']}** : {_c['idee']} Profil obtenu : **{PROFILES[ss['sim_case']].nom}** "
-            f"({profile_of(ss['sim_case']).points}/24 points).", icon="🎓")
+            f"({profile_of(ss['sim_case']).points}/24 points).", icon=":material/school:")
 code, ccy = MKT[st.segmented_control("Marché", list(MKT), default=default, key="sim_mkt") or default]
 m = MARKETS[code]
 k = 1 if ccy == "MAD" else 0.1
@@ -124,23 +124,23 @@ st.caption(f"Rendement retenu {pct(out['mu_net'])} par an"
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Total versé", money(base["Total versé"], ccy))
 c2.metric("Frais estimés", money(base["Frais estimés (médian)"], ccy))
-c3.metric("Valeur médiane", money(base["Médian"], ccy), money(base["Gain ou perte médian"], ccy))
+c3.metric("Valeur médiane", money(base["Médian"], ccy), signed(money(base["Gain ou perte médian"], ccy)))
 c4.metric("En pouvoir d'achat d'aujourd'hui", money(base["Médian en pouvoir d'achat"], ccy))
 st.markdown(f"#### Trois scénarios dans {int(years)} ans")
 paid = base["Total versé"] - base["Retraits"]
-sc = [("🌧️ Pessimiste", "Défavorable (10 % des simulations font moins)", "1 simulation sur 10 fait moins bien",
-       COLORS["red"] if "red" in COLORS else "#f87171"),
-      ("⛅ Intermédiaire", "Médian", "la moitié des simulations font mieux, la moitié moins bien", COLORS["violet2"]),
-      ("☀️ Optimiste", "Favorable (10 % font plus)", "1 simulation sur 10 fait mieux", COLORS["cyan"])]
+sc = [("Pessimiste", "Défavorable (10 % des simulations font moins)", "1 simulation sur 10 fait moins bien",
+       COLORS["down"]),
+      ("Intermédiaire", "Médian", "la moitié des simulations font mieux, la moitié moins bien", COLORS["violet2"]),
+      ("Optimiste", "Favorable (10 % font plus)", "1 simulation sur 10 fait mieux", COLORS["cyan"])]
 cols = st.columns(3)
 for col, (lab, key, expl, color) in zip(cols, sc):
     v = base[key]
     with col.container(border=True):
         st.markdown(f"**{lab}**")
-        st.metric("Valeur finale", money(v, ccy), money(v + base["Retraits"] - base["Total versé"], ccy),
+        st.metric("Valeur finale", money(v, ccy), signed(money(v + base["Retraits"] - base["Total versé"], ccy)),
                   help="Écart avec le total versé (retraits inclus)")
         if goal > 0:
-            st.caption(("✅ objectif atteint" if v >= goal else f"❌ objectif non atteint ({pct(v / goal, 0)})")
+            st.caption(("✓ objectif atteint" if v >= goal else f"✕ objectif non atteint ({pct(v / goal, 0)})")
                        + f" · {expl}")
         else:
             st.caption(expl)
@@ -165,13 +165,13 @@ mm = out["normal"].mensuel.iloc[: 12 * int(years)]
 fig.add_trace(go.Scatter(x=mm.index / 12, y=mm["Versé"], line=dict(color=COLORS["muted"], dash="dot"), name="Versé"))
 if goal > 0:
     fig.add_hline(y=goal, line=dict(color=COLORS["amber"], dash="dash"), annotation_text="Objectif")
-fig.update_layout(height=380, xaxis_title="Années", hovermode="x unified", legend=dict(orientation="h", y=-0.2))
+fig.update_layout(height=380, xaxis_title="Années", hovermode="x unified", legend=dict(orientation="h", x=0, xanchor="left", y=-0.2, yanchor="top"))
 st.plotly_chart(fig, width="stretch")
 takeaway(out["divergence"])
 if out["perte"] and out["perte"]["depasse"]:
     st.warning(f"La pire baisse HISTORIQUE de cette allocation ({pct(out['perte']['historique'])}) dépasse votre "
                f"perte acceptable ({pct(out['perte']['acceptee'], 0)}). Ce n'est pas un plafond : l'avenir peut faire pire.",
-               icon="⚠️")
+               icon=":material/warning:")
 
 with st.expander("Comparer les deux méthodes"):
     show = tab.copy()
@@ -193,7 +193,7 @@ if ss.get("user") and (past := Accounts().simulations(ss["user"])):
             "Si ça se passe mal": money(s["resultat"]["defavorable"], s["params"]["devise"]),
             "Médian": money(s["resultat"]["median"], s["params"]["devise"])} for s in past]),
             hide_index=True, width="stretch")
-with st.expander("🎓 Les 3 cas de présentation côte à côte (Maroc · MAD)", expanded=ss.get("sim_case") in CASES):
+with st.expander("Les 3 cas de présentation côte à côte (Maroc · MAD)", expanded=ss.get("sim_case") in CASES):
     m_ma = MARKETS["MA"]
     rows = {}
     for key, c in CASES.items():

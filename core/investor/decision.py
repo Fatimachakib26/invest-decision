@@ -58,11 +58,11 @@ frais estimés : <b>{fmt_money(r['frais'], ccy)}</b></p>
     version = f" · version {plan['version']}" if plan.get("version") else ""
     return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Fiche de décision</title>
-<style>body{{font-family:Inter,Arial,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#1b1b3a}}
-h1{{color:#5b21b6;margin-bottom:0}}h2{{color:#4338ca;border-bottom:2px solid #ddd6fe;padding-bottom:4px;margin-top:28px}}
+<style>body{{font-family:Inter,Arial,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#19161f}}
+h1{{color:#5b21b6;margin-bottom:0}}h2{{color:#5b21b6;border-bottom:2px solid #ddd6fe;padding-bottom:4px;margin-top:28px}}
 table{{border-collapse:collapse;width:100%;font-size:14px}}td,th{{border-bottom:1px solid #e5e7eb;padding:6px 8px;text-align:start}}
 .n{{text-align:end;font-variant-numeric:tabular-nums}}.box{{background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:12px 16px}}
-.warn{{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:10px 14px;font-size:13px}}
+.warn{{background:#faf7ff;border:1px solid #ddd6fe;border-radius:10px;padding:10px 14px;font-size:13px}}
 small{{color:#6b7280}}</style></head><body>
 <h1>Fiche de décision d'investissement</h1><small>{h.escape(plan['date'])} · {h.escape(plan['investisseur'])} ·
 Invest Décision{version} · SIMULATION</small>{demo}{one_page}

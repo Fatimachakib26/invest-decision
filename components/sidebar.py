@@ -1,7 +1,8 @@
-"""Navigation : quatre entrées, à gauche sur ordinateur et en bas de l'écran sur téléphone."""
+"""Navigation : une barre en haut sur ordinateur, une barre en bas de l'écran sur téléphone."""
 from __future__ import annotations
 
 import html as h
+from contextlib import nullcontext
 
 import streamlit as st
 
@@ -10,22 +11,34 @@ from components.theme import LOGO_SVG, html
 from config import APP_NAME
 
 
-def render_nav(main: list, tools) -> None:
-    """st.page_link : navigation interne, l'état de session est conservé."""
-    with st.sidebar:
-        html(f'<div class="qi-brand">{LOGO_SVG}<div class="qi-brand-name">{APP_NAME}</div></div>')
-        for pg in main:
-            st.page_link(pg, label=pg.title, icon=pg.icon)
-        with st.container(key="nav_more"):
-            st.page_link(tools, label=tools.title, icon=tools.icon)
-        user = st.session_state.get("user")
+def _brand() -> None:
+    html(f'<div class="qi-brand">{LOGO_SVG}<div class="qi-brand-name">{APP_NAME}</div></div>')
+
+
+def render_brand() -> None:
+    """Barre du haut sans menu : accueil public."""
+    with st.container(key="topnav", horizontal=True, vertical_alignment="center"):
+        _brand()
+
+
+def render_nav(main: list, tools, current) -> None:
+    """st.page_link : navigation interne, l'état de session est conservé. Une page avancée allume « Plus d'outils »."""
+    active = next((pg for pg in main if pg.url_path == current.url_path), tools)
+    user = st.session_state.get("user")
+    with st.container(key="topnav", horizontal=True, vertical_alignment="center"):
+        _brand()
+        with st.container(key="topnav_links", horizontal=True, vertical_alignment="center"):
+            for pg in [*main, tools]:
+                with st.container(key="topnav_on") if pg is active else nullcontext():
+                    st.page_link(pg, label=pg.title)
+        if st.session_state.get("demo"):
+            html('<span class="qi-nav-demo">Données fictives</span>')
         if user:
-            html(f'<div class="qi-side-foot">{h.escape(st.session_state.get("user_name", ""))}</div>')
+            html(f'<span class="qi-nav-user">{h.escape(st.session_state.get("user_name", ""))}</span>')
             st.button("Se déconnecter", on_click=leave, type="tertiary", key="nav_out")
         else:
-            html('<div class="qi-side-foot">Vous naviguez sans compte.</div>')
-        if st.session_state.get("demo"):
-            html('<div class="qi-side-foot"><b class="qi-mode-demo">Données fictives</b></div>')
+            html('<span class="qi-nav-user">Sans compte</span>')
     with st.container(key="tabbar", horizontal=True):
         for pg in [*main, tools]:
-            st.page_link(pg, label=pg.title.replace("Mon ", "").replace("Plus d'outils", "Plus").capitalize(), icon=pg.icon)
+            with st.container(key="tabbar_on") if pg is active else nullcontext():
+                st.page_link(pg, label=pg.title.replace("Mon ", "").replace("Plus d'outils", "Plus").capitalize(), icon=pg.icon)

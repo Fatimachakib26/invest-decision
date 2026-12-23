@@ -41,7 +41,7 @@ def price_chart(full: pd.DataFrame, start: pd.Timestamp, names: dict[str, str], 
             lo, hi = float(s.min()), float(s.max())
             pad = (hi - lo) * 0.08 or hi * 0.02
             fig.update_yaxes(range=[lo - pad, hi + pad], row=1, col=1)
-            for ind, n, c in (("MM 50", 50, COLORS["amber"]), ("MM 200", 200, COLORS["violet2"])):
+            for ind, n, c in (("MM 50", 50, COLORS["amber"]), ("MM 200", 200, COLORS["cyan"])):
                 if ind in indicators:
                     m = sma(full[t], n).loc[start:]
                     fig.add_trace(go.Scatter(x=m.index, y=m, name=f"Moyenne {n} j", mode="lines",
@@ -85,7 +85,7 @@ def sparkline(series: pd.Series, height: int = 46) -> go.Figure:
 
 def correlation_heatmap(corr: pd.DataFrame, height: int = 420) -> go.Figure:
     fig = go.Figure(go.Heatmap(z=corr.values, x=list(corr.columns), y=list(corr.index), zmin=-1, zmax=1,
-                               colorscale=[[0, COLORS["blue"]], [0.5, COLORS["bg1"]], [1, COLORS["down"]]],
+                               colorscale=[[0, COLORS["amber"]], [0.5, COLORS["bg1"]], [1, COLORS["violet2"]]],
                                text=corr.round(2).values, texttemplate="%{text}", textfont=dict(size=10),
                                hovertemplate="%{y} / %{x} : %{z:.2f}<extra></extra>",
                                colorbar=dict(thickness=10, outlinewidth=0)))

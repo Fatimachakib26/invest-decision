@@ -10,24 +10,26 @@ import pandas as pd
 import streamlit as st
 
 from components.theme import html
-from core.investor.formats import money, pct, sources_text  # noqa: F401  (réexportés pour les pages)
+from core.investor import formats
+
+money, pct, sources_text = formats.money, formats.pct, formats.sources_text   # partagés avec les pages
 
 # --------------------------------------------------------------------------- #
 # Assistant et aides
 # --------------------------------------------------------------------------- #
 def assistant(*messages: str, alerts: list[str] | None = None, tips: list[str] | None = None) -> None:
     """Bulle de l'assistant : explications, conseils et alertes de l'étape."""
-    with st.chat_message("assistant", avatar="🧭"):
+    with st.chat_message("assistant", avatar=":material/explore:"):
         for m in messages:
             st.markdown(m)
         for a in alerts or []:
-            st.warning(a, icon="⚠️")
+            st.warning(a, icon=":material/warning:")
         for t in tips or []:
-            st.info(t, icon="💡")
+            st.info(t, icon=":material/lightbulb:")
 
 
 def why(body: str, title: str | None = None) -> None:
-    with st.expander(title or "❓ Pourquoi cette proposition ?"):
+    with st.expander(title or "Pourquoi cette proposition ?"):
         st.markdown(body)
 
 
@@ -44,7 +46,7 @@ def words(*terms: str) -> None:
     """Glossaire intégré : chaque mot difficile de l'écran s'ouvre en un clic, sans quitter la page."""
     from core.investor.glossary import define
     cols = st.columns(len(terms) + 1)
-    cols[0].caption("📖 Mots de cet écran :")
+    cols[0].caption("Mots de cet écran :")
     for col, t in zip(cols[1:], terms):
         with col.popover(t, width="stretch"):
             st.markdown(f"**{t}** — {define(t)}")
@@ -52,14 +54,14 @@ def words(*terms: str) -> None:
 
 def demo_banner() -> None:
     if st.session_state.get("demo"):
-        st.warning("**Mode démo** : données fictives.", icon="🧪")
+        st.warning("**Mode démo** : données fictives.", icon=":material/science:")
 
 
 def data_banner(d: dict | None) -> None:
     """Qualité des données, toujours au même endroit : statut simple, date de mise à jour, période observée."""
     from core.investor.insights import data_status
     if d is None:
-        st.error("Données indisponibles : les résultats ne peuvent pas être calculés pour le moment.", icon="📡")
+        st.error("Données indisponibles : les résultats ne peuvent pas être calculés pour le moment.", icon=":material/cloud_off:")
         return
     q = data_status(d["sources"], d["prix"].index[0], d["prix"].index[-1])
     extra = []
@@ -74,10 +76,15 @@ def data_banner(d: dict | None) -> None:
          f'({q["years"]:.0f} ans)' + (" · " + " · ".join(extra) if extra else "") + "</div>")
 
 
+def signed(text: str) -> str:
+    """Écart pour st.metric : Streamlit ne reconnaît une baisse (flèche, couleur) qu'avec un tiret simple."""
+    return text.replace("−", "-")
+
+
 def takeaway(text: str) -> None:
     """Fiche « À retenir » : une phrase claire pour interpréter les chiffres."""
     import html as h
-    html(f'<div class="qi-takeaway"><b class="k">📌 À retenir —</b> {h.escape(text)}</div>')
+    html(f'<div class="qi-takeaway"><b class="k">À retenir —</b> {h.escape(text)}</div>')
 
 
 def card(title: str, body: str, accent: str = "") -> None:
@@ -85,7 +92,7 @@ def card(title: str, body: str, accent: str = "") -> None:
 
 
 def disclaimer() -> None:
-    st.caption("⚖️ Outil pédagogique, pas un conseil en investissement. Le passé ne garantit pas l'avenir.")
+    st.caption("Outil pédagogique, pas un conseil en investissement. Le passé ne garantit pas l'avenir.")
 
 
 # --------------------------------------------------------------------------- #
@@ -234,7 +241,7 @@ def load_market(market_code: str, currency: str) -> dict | None:
             return market_prices(market_code, currency, st.session_state.get("inv_nonce", 0))
     except Exception as exc:
         st.error(f"Les cours n'ont pas pu être chargés ({exc}). Vérifiez votre connexion puis réessayez, "
-                 "ou utilisez le mode démo.", icon="📡")
+                 "ou utilisez le mode démo.", icon=":material/cloud_off:")
         if st.button("↻ Réessayer", key=f"retry_{market_code}_{currency}"):
             st.session_state["inv_nonce"] = st.session_state.get("inv_nonce", 0) + 1
             market_prices.clear()

@@ -99,8 +99,8 @@ with tabs[1]:
         if as_price:
             card_title(f"Prix ajusté de {t} et moyennes mobiles", f"{seg.index[0]:%d/%m/%Y} – {seg.index[-1]:%d/%m/%Y} · {cur}")
             fig = base_figure("", 400)
-            fig.add_trace(go.Scatter(x=seg.index, y=seg, name=t, line=dict(color="#A855F7", width=2)))
-            for w_, col in ((50, "#22D3EE"), (200, "#F59E0B")):
+            fig.add_trace(go.Scatter(x=seg.index, y=seg, name=t, line=dict(color="#B57CFF", width=2)))
+            for w_, col in ((50, "#ECD9FF"), (200, "#A9A3C2")):
                 ma = prices.rolling(w_).mean().loc[s0:s1]  # moyenne des w_ séances précédentes (aucune donnée future)
                 fig.add_trace(go.Scatter(x=ma.index, y=ma, name=f"Moyenne mobile {w_} séances", line=dict(color=col, width=1.4, dash="dot")))
             fig.update_layout(hovermode="x unified", legend=dict(orientation="h", y=-0.12, yanchor="top", xanchor="left", x=0))
@@ -122,7 +122,7 @@ with tabs[1]:
         card_title("Rendements annuels", "Années civiles (l'année en cours est partielle)")
         fig = base_figure("", 280)
         fig.add_trace(go.Bar(x=[str(y) for y in yearly.index], y=yearly.values,
-                             marker_color=["#22C55E" if v >= 0 else "#F43F5E" for v in yearly.values],
+                             marker_color=["#B57CFF" if v >= 0 else "#E879C9" for v in yearly.values],
                              text=[pct(v, 0) for v in yearly.values], textposition="outside",
                              hovertemplate="%{x} : %{y:.1%}<extra></extra>"))
         fig.update_traces(cliponaxis=False)
@@ -139,10 +139,10 @@ with tabs[2]:
         card_title("Volatilité glissante (63 séances) et bêta glissant (126 séances)")
         vol = r_all.rolling(63).std() * np.sqrt(252)
         fig = base_figure("", 300)
-        fig.add_trace(go.Scatter(x=vol.index, y=vol, name="Volatilité annualisée", line=dict(color="#A855F7")))
+        fig.add_trace(go.Scatter(x=vol.index, y=vol, name="Volatilité annualisée", line=dict(color="#B57CFF")))
         if bench is not None:
             beta = r_all.rolling(126).cov(bench) / bench.rolling(126).var()
-            fig.add_trace(go.Scatter(x=beta.index, y=beta, name="Bêta (axe de droite)", yaxis="y2", line=dict(color="#22D3EE")))
+            fig.add_trace(go.Scatter(x=beta.index, y=beta, name="Bêta (axe de droite)", yaxis="y2", line=dict(color="#ECD9FF")))
             fig.update_layout(yaxis2=dict(overlaying="y", side="right", showgrid=False, title="Bêta"))
         fig.update_yaxes(tickformat=".0%", selector=dict(anchor="x"))
         fig.update_layout(hovermode="x unified", legend=dict(orientation="h", y=-0.15, yanchor="top", xanchor="left", x=0))
@@ -207,7 +207,7 @@ with tabs[4]:
                    "Poids estimés jusqu'à la date de séparation · contribution mesurée sur la période de test")
         st.dataframe(role.map(lambda v: pct(v, 1)), width="stretch")
         corr = daily[assets].corr()[t].drop(t).sort_values()
-        st.plotly_chart(grouped_bars(corr.to_frame("Corrélation avec " + t), 260, pct_axis=False, colors=["#A855F7"]),
+        st.plotly_chart(grouped_bars(corr.to_frame("Corrélation avec " + t), 260, pct_axis=False, colors=["#B57CFF"]),
                         width="stretch", config=PLOTLY_CONFIG)
         if len(role):
             heavy = role["Poids"].idxmax()
