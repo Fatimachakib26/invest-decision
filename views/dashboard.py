@@ -119,13 +119,13 @@ BEST_RULE = {"Rendement annualisé": "max", "Volatilité annualisée": "min", "S
 
 
 def _styled(tab: pd.DataFrame, portfolios: list[str]):
-    """Format français + meilleure valeur (parmi les portefeuilles) en vert."""
+    """Format français + meilleure valeur (parmi les portefeuilles) en mauve."""
     fmt = format_metrics(tab)
     styles = pd.DataFrame("", index=tab.index, columns=tab.columns)
     for col, rule in BEST_RULE.items():
         vals = tab.loc[portfolios, col].astype(float)
         best = vals.idxmax() if rule == "max" else vals.idxmin()
-        styles.loc[best, col] = "color:#22C55E;font-weight:700"
+        styles.loc[best, col] = "color:#B57CFF;font-weight:700"
     return fmt.style.apply(lambda _: styles, axis=None)
 
 
@@ -147,7 +147,7 @@ if res is not None:
     with st.container(border=True):
         card_title("Les trois portefeuilles du sujet face au S&P 500",
                    "Poids estimés jusqu'à la date de séparation · estimation : poids constants · test : achat puis "
-                   "conservation · en vert : meilleure valeur parmi les 3 portefeuilles")
+                   "conservation · en mauve : meilleure valeur parmi les 3 portefeuilles")
         st.markdown(f"**{est_lbl}** ({res.est.start:%d/%m/%Y} – {res.est.end:%d/%m/%Y})")
         st.dataframe(_styled(est_tab, ports_names), width="stretch",
                      column_config={c: st.column_config.TextColumn(c, help=METRIC_HELP.get(c)) for c in cols})
@@ -282,15 +282,15 @@ if res is not None:
                              assets=pd.DataFrame({"rendement": est.mu, "volatilite": est.vol}))
         st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
     with c2, st.container(border=True):
-        card_title("Comparaison des pondérations", f"Ligne rouge : plafond de {pct(params.weight_max, 0)} par actif")
+        card_title("Comparaison des pondérations", f"Ligne orchidée : plafond de {pct(params.weight_max, 0)} par actif")
         wdf = pd.DataFrame({k: p.weights for k, p in ports.items()})
-        st.plotly_chart(grouped_bars(wdf, 360, colors=["#22D3EE", "#A855F7", "#F59E0B"], y_title="Poids",
+        st.plotly_chart(grouped_bars(wdf, 360, colors=["#ECD9FF", "#B57CFF", "#A9A3C2"], y_title="Poids",
                                      hline=params.weight_max, hline_label=f"plafond {pct(params.weight_max, 0)}"),
                         width="stretch", config=PLOTLY_CONFIG)
         capped = {k: [a for a, v in p.weights.items() if v >= params.weight_max - 1e-4]
                   for k, p in ports.items() if k != EQUAL}
         txt = " ; ".join(f"{k} : <b>{', '.join(v)}</b>" for k, v in capped.items() if v)
-        explain("Pour chaque actif, une barre par portefeuille. Une barre qui touche la ligne rouge est bloquée par "
+        explain("Pour chaque actif, une barre par portefeuille. Une barre qui touche la ligne orchidée est bloquée par "
                 "le plafond : sans lui, l'optimiseur aurait investi davantage.",
                 ("Actifs bloqués au plafond — " + txt + "." if txt else "Aucun actif n'atteint le plafond.")
                 + f" Le 1/N donne {pct(1 / len(bundle.assets), 1)} à chacun.")

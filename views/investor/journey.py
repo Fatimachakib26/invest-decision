@@ -13,7 +13,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from components.investor_ui import (page_header, assistant, card, data_banner, demo_banner, disclaimer, market_prices, money,
-                                    pct, pe_ratios, sources_text, takeaway, term_columns, terms_caption, why)
+                                    pct, pe_ratios, signed, sources_text, takeaway, term_columns, terms_caption, why)
 from components.plan_data import strategies
 from components.theme import html
 from config import COLORS
@@ -75,7 +75,7 @@ def nav(can_next: bool = True, next_label: str | None = None, help_blocked: str 
             go_to(step + 1)
             st.rerun()
         if not can_next and help_blocked:
-            st.caption(f"🔒 {help_blocked}")
+            st.caption(f"{help_blocked}")
 
 
 # --------------------------------------------------------------------------- #
@@ -120,7 +120,7 @@ def invalidate_if_changed() -> None:
         for k in ("comfort", "feedback_sent"):
             inv.pop(k, None)
         inv["strategy"] = None
-        st.toast("Paramètres modifiés : résultats recalculés, confirmations à refaire.", icon="🔄")
+        st.toast("Paramètres modifiés : résultats recalculés, confirmations à refaire.", icon=":material/sync:")
     inv["_sig"] = sig
 
 
@@ -157,7 +157,7 @@ def data() -> dict | None:
             return market_prices(inv.get("market", "MA"), ccy(), st.session_state.get("inv_nonce", 0))
     except Exception as exc:
         st.error(f"Les cours n'ont pas pu être chargés ni actualisés ({exc}). Vérifiez votre connexion Internet puis "
-                 "cliquez sur « Réessayer », ou utilisez le mode démo depuis l'accueil.", icon="📡")
+                 "cliquez sur « Réessayer », ou utilisez le mode démo depuis l'accueil.", icon=":material/cloud_off:")
         if st.button("↻ Réessayer"):
             st.session_state["inv_nonce"] = st.session_state.get("inv_nonce", 0) + 1
             market_prices.clear()
@@ -257,7 +257,7 @@ def donut(w: pd.Series, height: int = 230) -> go.Figure:
 # Étapes
 # --------------------------------------------------------------------------- #
 def step_market() -> None:
-    st.page_link("views/investor/example.py", label="Première fois ? Démonstration guidée (2 min)", icon="👀")
+    st.page_link("views/investor/example.py", label="Première fois ? Démonstration guidée (2 min)", icon=":material/visibility:")
     c1, c2 = st.columns(2)
     res_opts = ["MA", "AUTRE"]
     res = c1.radio("Votre pays de résidence", res_opts,
@@ -279,10 +279,10 @@ def step_market() -> None:
     if inv.get("currency") not in devs:
         inv["currency"] = devs[0]
     if mk == "INT" and res == "MA":
-        st.caption("🌐 Placements étrangers : depuis le Maroc, leur achat dépend des règles de l'Office des Changes. "
+        st.caption("Placements étrangers : depuis le Maroc, leur achat dépend des règles de l'Office des Changes. "
                    "Résultats présentés en simulation, accès à vérifier avec votre banque.")
     f = fees()
-    with st.expander(f"📑 Voir les hypothèses et les sources (devise {ccy()}, frais, placements disponibles)"):
+    with st.expander(f"Voir les hypothèses et les sources (devise {ccy()}, frais, placements disponibles)"):
         inv["currency"] = st.selectbox("Devise d'affichage", devs, index=devs.index(inv["currency"]),
                                        help="Choisie automatiquement selon le marché. Tous les montants, prix et "
                                             "frais sont convertis dans cette devise.")
@@ -305,10 +305,10 @@ def step_market() -> None:
                  f"actions<br>Classes : "
                  + ", ".join(sorted({cls_name(a.classe) for a in m.assets})))
         if inv.get("market", "MA") == "MA" or inv.get("residence", "MA") == "MA":
-            st.caption("🧪 Placements étrangers : accès non confirmé, résultats simulés.")
+            st.caption("Placements étrangers : accès non confirmé, résultats simulés.")
     data_banner(data())
     situation_form()
-    if st.toggle("⚙️ Paramètres avancés", value=inv.get("advanced", False),
+    if st.toggle("Paramètres avancés", value=inv.get("advanced", False),
                  help="Frais, taux, fenêtres d'analyse et liste détaillée des placements."):
         inv["advanced"] = True
         with st.container(border=True):
@@ -359,7 +359,7 @@ def situation_form() -> None:
     """Situation financière (facultatif) : sert à mesurer la CAPACITÉ financière, distincte de la
     tolérance au risque. Un champ vide reste inconnu (jamais supposé favorable)."""
     known = sum(inv.get(k) is not None for k, _ in SITUATION)
-    with st.expander(f"🏠 Ma situation financière ({known}/{len(SITUATION)} renseignés, facultatif)",
+    with st.expander(f"Ma situation financière ({known}/{len(SITUATION)} renseignés, facultatif)",
                      expanded=False):
         cols = st.columns(3)
         for i, (k, lab) in enumerate(SITUATION):
@@ -399,7 +399,7 @@ def step_questions() -> None:
     st.progress((i + 1) / len(SCREENS), text=f"Question {i + 1} sur {len(SCREENS)}")
     prudent, explain, answered = None, "", True
     if key == "initial":
-        st.markdown("### 💰 Combien voulez-vous investir ?")
+        st.markdown("### Combien voulez-vous investir ?")
         a1, a2 = st.columns(2)
         _init("w_initial", float(inv.get("initial", 50_000 if k == 10 else 5_000)))
         inv["initial"] = a1.number_input(f"Montant en {c}", min_value=0.0, step=1000.0 * k / 10, format="%.0f",
@@ -413,7 +413,7 @@ def step_questions() -> None:
         prudent = (10_000.0 * k / 10, 300.0 * k / 10)
         answered = inv["initial"] > 0 or inv.get("monthly", 0) > 0
     elif key == "monthly":
-        st.markdown("### 📅 Combien pouvez-vous ajouter chaque mois ?")
+        st.markdown("### Combien pouvez-vous ajouter chaque mois ?")
         _init("w_monthly", float(inv.get("monthly", 500 * k / 10)))
         inv["monthly"] = st.number_input(f"Versement mensuel en {c}", min_value=0.0, step=100.0 * k / 10,
                                          format="%.0f", key="w_monthly")
@@ -421,7 +421,7 @@ def step_questions() -> None:
                    "lisse le prix d'achat.")
         prudent = 300.0 * k / 10
     elif key == "duree":
-        st.markdown("### ⏳ Pendant combien d'années pouvez-vous laisser cet argent placé ?")
+        st.markdown("### Pendant combien d'années pouvez-vous laisser cet argent placé ?")
         _init("w_duree", int(inv.get("horizon", 8)))
         inv["horizon"] = int(st.slider("Durée en années", 1, 30, key="w_duree"))
         answers["horizon"] = horizon_answer(inv["horizon"])
@@ -439,12 +439,12 @@ def step_questions() -> None:
             answers[key] = idx
         answered = key in answers
         explain, prudent = DONT_KNOW.get(key, ("", None))
-    if st.button("🤷 Je ne sais pas", key=f"dk_{key}"):
+    if st.button("Je ne sais pas", key=f"dk_{key}"):
         inv["dk"] = None if inv.get("dk") == key else key
         st.rerun()
     if inv.get("dk") == key:
         with st.container(border=True):
-            st.markdown(f"💡 {explain}")
+            st.markdown(f"{explain}")
             if prudent is not None:
                 label = (f"{money(prudent[0], c)} au départ et {money(prudent[1], c)} par mois" if key == "initial"
                          else money(prudent, c) if key == "monthly" else f"{prudent} ans" if key == "duree"
@@ -471,7 +471,7 @@ def step_questions() -> None:
             inv["q"] = i + 1
         st.rerun()
     if not answered:
-        st.caption("🔒 " + ("Saisissez un montant ou un versement mensuel." if key == "initial" else
+        st.caption("" + ("Saisissez un montant ou un versement mensuel." if key == "initial" else
                             "Choisissez une réponse (ou « Je ne sais pas » pour une aide)."))
 
 
@@ -509,21 +509,21 @@ def step_profile() -> None:
                  + (". Même ce profil, le plus prudent, peut baisser : gardez la part que vous ne pouvez pas risquer "
                     "sur un compte ou un dépôt sans risque, ou revoyez votre réponse." if retained == "conservateur" else
                     ". Choisissez un profil plus prudent ci-dessous, revoyez votre réponse, ou gardez une partie "
-                    "de l'argent sans risque."), icon="⛔")
+                    "de l'argent sans risque."), icon=":material/block:")
     elif gap["depasse"] is False:
-        st.success(f"✅ Cohérent : {gap['texte']}.")
+        st.success(f"✓ Cohérent : {gap['texte']}.")
     with st.container(border=True):
-        st.markdown("#### 🧾 Votre synthèse personnalisée")
+        st.markdown("#### Votre synthèse personnalisée")
         st.markdown("\n".join(f"- {t}" for t in profile_summary(
             retained, res.points, inv.get("horizon"), float(inv.get("initial", 0) or 0),
             float(inv.get("monthly", 0) or 0), loss_ok, retained if retained != res.profil else None,
             lambda v: money(v, ccy()))))
     for msg in res.plafonds + cap.raisons:
-        st.warning(msg, icon="🛡️")
+        st.warning(msg, icon=":material/shield:")
     if cap.manquantes:
         st.caption("Capacité non vérifiée faute de : " + ", ".join(cap.manquantes) + " (étape 1, « Ma situation »).")
     infl = influence(res)
-    with st.expander("✏️ Corriger une réponse"):
+    with st.expander("Corriger une réponse"):
         labels = {s_: ("Montants (départ et mensuel)" if s_ == "initial" else "Versement mensuel" if s_ == "monthly"
                        else "Durée" if s_ == "duree" else Q[s_][0]) for s_ in SCREENS}
         pick = st.selectbox("Question à modifier", SCREENS, format_func=lambda s_: labels[s_])
@@ -538,14 +538,14 @@ def step_profile() -> None:
         + f"\n\n**Total : {res.points} points (entre {MIN_POINTS} et {MAX_POINTS}).**\n\n"
         + "| Score | Profil |\n|---|---|\n" + "\n".join(f"| {PROFILES[k_].points} | {PROFILES[k_].nom} |" for k_ in ORDER)
         + "\n\nLes règles de prudence ne peuvent que rendre le profil plus prudent.\n\n" + LIMITS,
-        "❓ Pourquoi ce profil ?")
+        "Pourquoi ce profil ?")
     opts = ORDER
     sel = st.radio("Profil retenu", opts,
                    index=opts.index(inv["profile"]), horizontal=True, format_func=lambda k_: PROFILES[k_].nom)
     if sel != inv.get("profile"):
         inv.update(profile=sel, strategy=None, stocks=None)
     if opts.index(sel) > opts.index(retained):
-        st.error("⚠️ Plus risqué que votre profil calculé : déconseillé.")
+        st.error("△ Plus risqué que votre profil calculé : déconseillé.")
     p = PROFILES[sel]
     expenses, reserve = inv.get("expenses"), inv.get("reserve")
     alerts = coherence_alerts(answers, p.cle, inv.get("initial", 0), int(inv.get("horizon", 1)),
@@ -581,7 +581,7 @@ def step_stocks() -> None:
     strong = max(sub, key=sub.get) if sub else "l'ensemble des critères"
     takeaway(f"{m.asset(best).nom} a la meilleure note ({sc.loc[best, 'Note /100']:.0f}/100), surtout pour "
              f"« {strong.lower()} ».")
-    exp = st.expander("📊 Détail des notes")
+    exp = st.expander("Détail des notes")
     exp.caption(f"Données : {sources_text(data(), st.session_state.get('demo'))}, cours convertis en {ccy()}, du {a['debut']:%d/%m/%Y} au "
                 f"{a['fin']:%d/%m/%Y} ({a['observations']} séances) ; PER : Yahoo Finance, dernière valeur.")
     w = CRITERIA_WEIGHTS[prof]
@@ -597,7 +597,7 @@ def step_stocks() -> None:
     exp.dataframe(table, hide_index=True, width="stretch", column_config=cfg)
     missing = sc["Données manquantes"].astype(bool).sum()
     if missing:
-        exp.caption(f"🕳️ {missing} action(s) sans donnée pour un critère (souvent le PER) : critère non noté.")
+        exp.caption(f"{missing} action(s) sans donnée pour un critère (souvent le PER) : critère non noté.")
     exp.markdown("**Détail d'une action**")
     pick = exp.selectbox("Action à détailler", list(sc.index), format_func=lambda t: f"{m.asset(t).nom} ({t})")
     det = criteria_table(sc.loc[pick], prof)
@@ -614,7 +614,7 @@ def step_stocks() -> None:
         inv.update(stocks=sel, strategy=None)
     low = [t for t in sel if sc.loc[t, "Note /100"] < 40]
     if low:
-        st.warning(f"Note faible : {', '.join(low)}.", icon="⚠️")
+        st.warning(f"Note faible : {', '.join(low)}.", icon=":material/warning:")
     why("- **Note relative** : rang de 0 à 100 parmi les actions proposées. Elle dépend des autres candidates : "
         "une action peut être « bonne » seulement parce que les autres sont moins bonnes.\n"
         "- **Note absolue** : barème fixe, indépendant des autres actions :\n"
@@ -635,7 +635,7 @@ def explain_strategy(s, p, sy) -> str:
                          "limites de votre profil.",
             "simplicite": "elle garde une **répartition fixe par type de placement**, facile à comprendre et à "
                           "suivre soi-même."}[s.cle]
-    ok = "✅ dans" if s.volatilite <= p.vol_max * 1.05 else "⚠️ au-dessus de"
+    ok = "✓ dans" if s.volatilite <= p.vol_max * 1.05 else "△ au-dessus de"
     return (f"**Pour un profil {p.nom}**, {why_}\n\n"
             f"- Variations estimées : {pct(s.volatilite)} par an — {ok} la limite du profil ({pct(p.vol_max, 0)})\n"
             f"- Répartition : " + ", ".join(f"{cls_name(k)} {pct(v, 0)}" for k, v in cw.items()) + "\n"
@@ -660,7 +660,7 @@ def step_strategies() -> None:
                    "**Aucune ne domine** : comparez le cas défavorable."))
     if pr.aucune_compatible:
         st.error("Aucune stratégie n'est compatible avec le risque de votre profil. Vous pouvez simuler, "
-                 "mais le plan sera enregistré comme « à revoir ».", icon="⛔")
+                 "mais le plan sera enregistré comme « à revoir ».", icon=":material/block:")
     cols = st.columns(3)
     for col, key in zip(cols, pr.options + [k for k in NAMES if k not in pr.options]):
         s = next(x for x in pr.strategies if x.cle == key)
@@ -669,7 +669,7 @@ def step_strategies() -> None:
             reco = key == pr.recommandee
             option = key in pr.options and not pr.recommandee
             tag = (' <span class="qi-tag">Domine</span>' if reco else
-                   ' <span class="qi-tag" style="background:rgba(59,130,246,.18);color:#93C5FD;border-color:rgba(59,130,246,.5)">Option</span>'
+                   ' <span class="qi-tag" style="background:rgba(169,163,194,.16);color:#A9A3C2">Option</span>'
                    if option else "")
             html(f'<div class="qi-icard {"reco" if reco else ""}"><div class="qi-icard-t">{strat_name(key)}{tag}</div>'
                  f'<small>{METHODS[key]}</small></div>')
@@ -708,8 +708,8 @@ def step_strategies() -> None:
     if pr.recommandee and sel != pr.recommandee:
         st.caption(f"Vous n'avez pas pris la stratégie qui domine ({strat_name(pr.recommandee)}) : noté dans la fiche.")
     if sel not in pr.options:
-        st.warning("Trop risquée pour votre profil dans la plupart des périodes.", icon="⚠️")
-    with st.expander("📋 Détail des tests"):
+        st.warning("Trop risquée pour votre profil dans la plupart des périodes.", icon=":material/warning:")
+    with st.expander("Détail des tests"):
         st.dataframe(pd.DataFrame({
             "Stratégie": [strat_name(k) for k in sy.index],
             "En tête": sy["en_tete"].map(lambda v: pct(v, 0)).values,
@@ -744,7 +744,7 @@ def results_numbers():
 def fan(pj, color: str, name: str, animate: bool) -> go.Figure:
     mo = pj.mensuel.iloc[: 12 * inv["horizon"]]
     x, c = mo.index / 12, ccy()
-    rgba = {COLORS["violet2"]: "rgba(139,92,246,.22)", COLORS["cyan"]: "rgba(34,211,238,.18)"}.get(color, "rgba(139,92,246,.2)")
+    rgba = {COLORS["violet2"]: "rgba(181,124,255,.20)", COLORS["cyan"]: "rgba(236,217,255,.16)"}.get(color, "rgba(181,124,255,.2)")
 
     def traces(k: int) -> list:
         sub, xs = mo.iloc[:k], x[:k]
@@ -759,7 +759,7 @@ def fan(pj, color: str, name: str, animate: bool) -> go.Figure:
     fig = go.Figure(traces(len(mo)), frames=[go.Frame(data=traces(12 * y), name=str(y)) for y in years] if animate else None)
     lay = dict(height=360, margin=dict(t=50), xaxis_title="Années", yaxis_title=c, hovermode="x unified",
                xaxis=dict(range=[0, inv["horizon"]]), yaxis=dict(range=[0, float(mo["P90"].max()) * 1.05]),
-               legend=dict(orientation="h", y=-0.2))
+               legend=dict(orientation="h", x=0, xanchor="left", y=-0.2, yanchor="top"))
     if animate:
         lay["updatemenus"] = [dict(type="buttons", x=0, y=1.25, xanchor="left", showactive=False, buttons=[
             dict(label="▶ Animer", method="animate", args=[None, {"frame": {"duration": 600, "redraw": False},
@@ -828,12 +828,12 @@ def concentration_text(a: dict) -> str:
 def show_concentration(w: pd.Series) -> None:
     alerts = concentration(w)
     if alerts:
-        st.warning("**⚠️ Alerte de concentration**\n\n" + "\n\n".join(f"- {concentration_text(a)}" for a in alerts)
+        st.warning("**△ Alerte de concentration**\n\n" + "\n\n".join(f"- {concentration_text(a)}" for a in alerts)
                    + "\n\nPour réduire ce risque : retirez une action à l'étape **Actions**, ou choisissez la "
-                   "stratégie **Simplicité**.", icon="🎯")
+                   "stratégie **Simplicité**.", icon=":material/target:")
     else:
         st.success(f"Pas de concentration excessive : aucune action ne dépasse {pct(SINGLE_LIMIT, 0)} et aucun secteur "
-                   f"{pct(SECTOR_LIMIT, 0)} du portefeuille.", icon="🎯")
+                   f"{pct(SECTOR_LIMIT, 0)} du portefeuille.", icon=":material/target:")
 
 
 def show_fee_impact(res: dict) -> None:
@@ -841,7 +841,7 @@ def show_fee_impact(res: dict) -> None:
     rn, rg = res["pj"].resume.loc[h], res["gross"].resume.loc[h]
     fi = fee_impact(rg["Médian"], rn["Médian"], rn["Total versé"])
     with st.container(border=True):
-        st.markdown("##### 💸 Avant / après les frais (scénario médian)")
+        st.markdown("##### Avant / après les frais (scénario médian)")
         a, b, d = st.columns(3)
         a.metric("Sans frais", money(fi["sans_frais"], c))
         b.metric("Avec frais", money(fi["avec_frais"], c))
@@ -867,7 +867,7 @@ def step_results() -> None:
 
     # 1. Résumé de décision très court
     with st.container(border=True):
-        st.markdown("#### 🧾 Résumé de décision")
+        st.markdown("#### Résumé de décision")
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("Montant investi", money(rn["Total versé"], c),
                   help=f"{money(inv['initial'], c)} au départ + {money(inv['monthly'], c)} par mois pendant {h} ans")
@@ -890,25 +890,25 @@ def step_results() -> None:
     st.caption(f"Sans risque ({pct(f['rf'], 2)}) : environ {money(safe, c)} dans {h} ans.")
 
     # 2. Détails, à ouvrir au besoin
-    with st.expander("🛒 Plan d'achat (simulation à confirmer auprès de votre intermédiaire)"):
+    with st.expander("Plan d'achat (simulation à confirmer auprès de votre intermédiaire)"):
         c1, c2 = st.columns([1, 3])
         c1.plotly_chart(donut(w), width="stretch", config={"displayModeBar": False})
         if alloc is not None:
             show_purchase_plan(alloc, c2)
-    with st.expander("💸 Détail des frais"):
+    with st.expander("Détail des frais"):
         k1, k2, k3, k4 = st.columns(4)
         k1.metric(f"Total versé en {h} ans", money(rn["Total versé"], c))
         k2.metric("Frais payés (médian)", money(rn["Frais payés (médian)"], c),
                   help=f"Entrée : {pct(f['achat'], 2)} d'achat + {pct(f['change'], 2)} de change sur "
                        f"{pct(res['foreign'], 0)} en devise étrangère = {pct(res['entry'], 2)} de chaque versement ; "
                        f"puis {pct(f['annuels'], 2)} par an.")
-        k3.metric("Scénario médian", money(rn["Médian"], c), money(rn["Médian"] - rn["Total versé"], c))
+        k3.metric("Scénario médian", money(rn["Médian"], c), signed(money(rn["Médian"] - rn["Total versé"], c)))
         k4.metric("En pouvoir d'achat d'aujourd'hui", money(rn["Médian en pouvoir d'achat actuel"], c),
                   help=f"Inflation supposée : {pct(m.inflation)} par an.")
         st.caption(f"Frais d'achat : {money(f['achat'] * rn['Total versé'], c)} · Frais de change : "
                    f"{money(f['change'] * res['foreign'] * rn['Total versé'], c)} · Frais annuels (médian) : "
                    f"{money(rn['Frais payés (médian)'] - res['entry'] * rn['Total versé'], c)}")
-    with st.expander("📈 Projections (deux méthodes)"):
+    with st.expander("Projections (deux méthodes)"):
         a1, a2 = st.columns(2)
         with a1:
             st.markdown("**Méthode 1 — loi normale**")
@@ -931,7 +931,7 @@ def step_results() -> None:
             t2.dataframe(summary_table(pb), hide_index=True, width="stretch")
     amt = max(inv["initial"], 1000 * scale() / 10)
     if res["fx"]:
-        with st.expander("💱 Effet possible du change"):
+        with st.expander("Effet possible du change"):
             for src, (share, rate, fe) in res["fx"].items():
                 q = f"{rate.iloc[-1]:.4f}".replace(".", ",")
                 takeaway(f"{pct(share, 0)} de votre argent est en {src} (1 {src} = {q} {c}). Si le {src} perd 10 % "
@@ -943,18 +943,18 @@ def step_results() -> None:
                     "Effet sur le portefeuille": fe["Effet sur le portefeuille"].map(lambda v: pct(v, 1, True)).values,
                     f"Sur {money(amt, c)}": fe["Montant"].map(lambda v: money(v, c)).values}),
                     hide_index=True, width="stretch")
-    with st.expander("📉 Années passées : meilleure et pire"):
+    with st.expander("Années passées : meilleure et pire"):
         sc = one_year_scenarios(res["r"], amt)
         st.dataframe(pd.DataFrame({
             "Scénario (observé sur l'historique)": sc.index,
             "Variation sur 12 mois": sc["Variation"].map(lambda v: pct(v, 1, True)).values,
             f"Sur {money(amt, c)}": sc["Gain ou perte"].map(lambda v: money(v, c)).values}),
             hide_index=True, width="stretch")
-    with st.expander("🏷️ Accès aux placements" + (f" — {len(sim)} simulé(s)" if len(sim) else "")):
+    with st.expander("Accès aux placements" + (f" — {len(sim)} simulé(s)" if len(sim) else "")):
         if len(sim):
-            st.caption(f"🧪 Non confirmés : {', '.join(sim['Code'])}.")
+            st.caption(f"Non confirmés : {', '.join(sim['Code'])}.")
         if len(check):
-            st.caption(f"🔎 À vérifier : {', '.join(check['Code'])}.")
+            st.caption(f"À vérifier : {', '.join(check['Code'])}.")
         st.dataframe(at, hide_index=True, width="stretch")
     why(f"- **Méthode 1** : 2 000 avenirs tirés au hasard (loi normale) avec un rendement espéré de "
         f"**{pct(s.rendement_attendu)}** et une volatilité de **{pct(s.volatilite)}**.\n"
@@ -964,7 +964,7 @@ def step_results() -> None:
         "terme par classe.\n"
         f"- Frais identiques à ceux des tests de stratégies : {pct(res['entry'], 2)} à chaque versement (achat + change) "
         f"et {pct(f['annuels'], 2)} par an. Inflation : {pct(m.inflation)} par an.",
-        "❓ Comment ces chiffres sont-ils calculés ?")
+        "Comment ces chiffres sont-ils calculés ?")
     nav()
 
 
@@ -979,12 +979,12 @@ def step_risks() -> None:
     accepted = ACCEPTED_LOSS[inv["answers"]["perte"]] if "perte" in inv.get("answers", {}) else p.perte_max
     st.markdown(f"Baisses passées de ce portefeuille ({rk['debut']:%Y}–{rk['fin']:%Y}), pour {money(amount, c)} :")
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Mauvais mois (1 sur 20)", money(amount * rk["var_mois"], c), pct(rk["var_mois"]),
+    k1.metric("Mauvais mois (1 sur 20)", money(amount * rk["var_mois"], c), signed(pct(rk["var_mois"])),
               delta_color="off", help="VaR 95 % sur 1 mois : 95 % des mois ont fait mieux.")
-    k2.metric("Pire mois observé", money(amount * rk["pire_mois"], c), pct(rk["pire_mois"]),
+    k2.metric("Pire mois observé", money(amount * rk["pire_mois"], c), signed(pct(rk["pire_mois"])),
               delta_color="off", help=f"{rk['date_pire_mois']:%d/%m/%Y}")
-    k3.metric("Pire baisse depuis un sommet", money(rk["perte_drawdown"], c), pct(rk["drawdown"]), delta_color="off")
-    k4.metric("Perte que vous acceptez", money(-amount * accepted, c), pct(-accepted), delta_color="off",
+    k3.metric("Pire baisse depuis un sommet", money(rk["perte_drawdown"], c), signed(pct(rk["drawdown"])), delta_color="off")
+    k4.metric("Perte que vous acceptez", money(-amount * accepted, c), signed(pct(-accepted)), delta_color="off",
               help="Votre réponse à la question sur la perte acceptable.")
     if not rk["crises"].empty:
         cr = rk["crises"]
@@ -994,18 +994,18 @@ def step_risks() -> None:
                                    "Gain ou perte": cr["Gain ou perte"].map(lambda v: money(v, c))}),
                      hide_index=True, width="stretch")
     takeaway(risk_takeaway(rk["drawdown"], rk["perte_drawdown"], accepted, c))
-    st.markdown(f"##### 📉 Et si votre portefeuille baissait ? (sur {money(amount, c)})")
+    st.markdown(f"##### Et si votre portefeuille baissait ? (sur {money(amount, c)})")
     ds = drop_scenarios(amount, accepted=accepted)
     st.dataframe(pd.DataFrame({
         "Baisse du portefeuille": ds["Baisse"].map(lambda v: f"−{pct(v, 0)}").values,
         f"Perte en {c}": ds["Perte"].map(lambda v: money(v, c)).values,
         "Il vous resterait": ds["Valeur restante"].map(lambda v: money(v, c)).values,
         "Hausse nécessaire pour revenir": ds["Hausse nécessaire pour revenir"].map(lambda v: f"+{pct(v, 0)}").values,
-        "Votre limite": ds["Au-delà de votre limite"].map(lambda b: "⚠️ au-delà" if b else "✅ dans la limite").values}),
+        "Votre limite": ds["Au-delà de votre limite"].map(lambda b: "△ au-delà" if b else "✓ dans la limite").values}),
         hide_index=True, width="stretch")
     over = ds[ds["Au-delà de votre limite"]]
     if len(over):
-        st.caption(f"⚠️ = au-delà de votre limite ({pct(accepted, 0)}).")
+        st.caption(f"△ = au-delà de votre limite ({pct(accepted, 0)}).")
     show_concentration(res["w"])
     alerts = []
     if -rk["drawdown"] > accepted:
@@ -1028,7 +1028,7 @@ def step_risks() -> None:
     if ans:
         inv["comfort"] = ans
     if ans == "non":
-        st.warning("Réduisez le risque :", icon="🧭")
+        st.warning("Réduisez le risque :", icon=":material/explore:")
         b1, b2 = st.columns(2)
         if res["s"].cle != "securite" and b1.button("Passer à la stratégie Sécurité"):
             inv["strategy"] = "securite"
@@ -1066,11 +1066,11 @@ def step_decision() -> None:
     comp = plan["compatibilite"]
     plan["points"] = pts = decision_points(comp, plan)
     with st.container(border=True):
-        st.markdown("#### 🧾 Synthèse d'aide à la décision")
+        st.markdown("#### Synthèse d'aide à la décision")
         d1, d2, d3 = st.columns(3)
-        d1.markdown("**✅ Points forts**\n" + ("\n".join(f"- {x}" for x in pts["forts"]) or "- —"))
-        d2.markdown("**⚠️ Risques**\n" + ("\n".join(f"- {x}" for x in pts["risques"]) or "- —"))
-        d3.markdown("**🔎 Points à vérifier**\n" + ("\n".join(f"- {x}" for x in pts["verifier"]) or "- —"))
+        d1.markdown("**✓ Points forts**\n" + ("\n".join(f"- {x}" for x in pts["forts"]) or "- —"))
+        d2.markdown("**△ Risques**\n" + ("\n".join(f"- {x}" for x in pts["risques"]) or "- —"))
+        d3.markdown("**Points à vérifier**\n" + ("\n".join(f"- {x}" for x in pts["verifier"]) or "- —"))
         top = sorted(plan["poids"], key=lambda k_: -plan["poids"][k_])
         if top:
             next_actions(top[0], top, "decision")
@@ -1079,20 +1079,20 @@ def step_decision() -> None:
         bad = [x for x in comp["controles"] if x["etat"] == "echec"]
         unk = [x for x in comp["controles"] if x["etat"] == "inconnu"]
         for x in bad:
-            st.markdown(f"- ❌ **{x['libelle']}** — {x['detail']}" + (" *(essentiel)*" if x["essentielle"] else ""))
+            st.markdown(f"- ✕ **{x['libelle']}** — {x['detail']}" + (" *(essentiel)*" if x["essentielle"] else ""))
         for x in unk:
-            st.markdown(f"- ❔ **{x['libelle']}** — {x['detail']}")
+            st.markdown(f"- ? **{x['libelle']}** — {x['detail']}")
         if comp["alternatives"]:
             st.markdown("**À comparer** : " + " · ".join(comp["alternatives"]))
         with st.expander("Contrôles, vérifications et hypothèses"):
-            st.dataframe(pd.DataFrame([{"Contrôle": x["libelle"], "État": {"ok": "✅", "echec": "❌", "inconnu": "❔"}[x["etat"]],
+            st.dataframe(pd.DataFrame([{"Contrôle": x["libelle"], "État": {"ok": "✓", "echec": "✕", "inconnu": "?"}[x["etat"]],
                                         "Essentiel": "oui" if x["essentielle"] else "", "Détail": x["detail"],
                                         "Preuve": x["preuve"]} for x in comp["controles"]]),
                          hide_index=True, width="stretch")
             st.markdown("**Vérifications**\n" + "\n".join(f"- {v}" for v in comp["verifications"]))
             st.markdown("**Hypothèses**\n" + "\n".join(f"- {v}" for v in comp["hypotheses"]))
     with st.container(border=True):
-        st.markdown(f"#### 📄 Mon plan en une page — stratégie {strat_name(res['s'].cle)}, profil "
+        st.markdown(f"#### Mon plan en une page — stratégie {strat_name(res['s'].cle)}, profil "
                     f"{PROFILES[inv['profile']].nom}")
         k1, k2, k3 = st.columns(3)
         k1.metric("Somme investie", money(r["total_verse"], c),
@@ -1105,18 +1105,18 @@ def step_decision() -> None:
         s1, s2, s3 = st.columns(3)
         for col, lab, v in [(s1, "Défavorable (1 sur 10)", r["defavorable"]), (s2, "Médian", r["median"]),
                             (s3, "Favorable (1 sur 10)", r["favorable"])]:
-            col.metric(lab, money(v, c), money(v - r["total_verse"], c),
+            col.metric(lab, money(v, c), signed(money(v - r["total_verse"], c)),
                        help="Écart avec la somme investie : gain (+) ou perte (−).")
         st.markdown("**Principaux risques**\n" + "\n".join(f"- {x}" for x in r["risques"]))
     ok = inv.get("comfort") == "oui" and comp["statut"] == COMPATIBLE
-    (st.success if ok else st.warning)(f"**Décision proposée :** {plan['decision']}", icon="✅" if ok else "⏸️")
+    (st.success if ok else st.warning)(f"**Décision proposée :** {plan['decision']}", icon=":material/check_circle:" if ok else "")
     rec = res["pr"].recommandee
     if rec and res["s"].cle != rec:
         st.caption(f"Stratégie différente de celle qui domine ({strat_name(rec)}).")
     if plan["simulation"]:
-        st.caption(f"🧪 Accès non confirmé : {', '.join(plan['simulation'])}.")
-    st.page_link("views/investor/news_page.py", label="Actualités liées à vos placements", icon="📰")
-    with st.expander("📋 Détails complets"):
+        st.caption(f"Accès non confirmé : {', '.join(plan['simulation'])}.")
+    st.page_link("views/investor/news_page.py", label="Actualités liées à vos placements", icon=":material/newspaper:")
+    with st.expander("Détails complets"):
         c1, c2 = st.columns(2)
         c1.markdown("**Risques**\n" + "\n".join(f"- {x}" for x in plan["risques"]))
         c1.markdown("**Frais**\n" + "\n".join(f"- {x}" for x in plan["frais"]))
@@ -1130,18 +1130,18 @@ def step_decision() -> None:
     ready = all(checks)
     sheet = build_sheet(plan)
     b1, b2 = st.columns(2)
-    b1.download_button("📄 Télécharger ma fiche", sheet,
+    b1.download_button("Télécharger ma fiche", sheet,
                        file_name=f"fiche_decision_{datetime.now():%Y%m%d}.html", mime="text/html",
                        width="stretch", disabled=not ready, type="primary")
     user = st.session_state.get("user")
     if user:
-        if b2.button("💾 Enregistrer mon plan pour le suivi", width="stretch", disabled=not ready):
+        if b2.button("Enregistrer mon plan pour le suivi", width="stretch", disabled=not ready):
             acc.Accounts().save_plan(user, plan)
             st.success(f"Plan enregistré avec le statut « {comp['libelle']} ». Retrouvez-le sur l'accueil.")
     else:
         b2.caption("Créez un compte pour enregistrer le plan.")
     st.divider()
-    st.markdown("#### 🙋 Votre avis (anonyme)")
+    st.markdown("#### Votre avis (anonyme)")
     if inv.get("feedback_sent"):
         st.success("Merci pour votre avis !")
     else:
@@ -1164,7 +1164,7 @@ def step_decision() -> None:
 page_header("Analyse détaillée", "Les mêmes calculs que « Mon plan », avec tous les réglages.")
 demo_banner()
 if st.session_state.pop("resumed", None):
-    st.toast("Parcours repris là où vous l'aviez laissé.", icon="💾")
+    st.toast("Parcours repris là où vous l'aviez laissé.", icon=":material/save:")
 invalidate_if_changed()
 step = min(inv["step"], len(LABELS) - 1)
 inv["step"] = step
@@ -1183,7 +1183,7 @@ if user:
         acc.Accounts().save_draft(user, snap)
         st.session_state["_saved_draft"] = dict(snap)
     c1, c2 = st.columns([3, 1])
-    c1.caption("💾 Sauvegardé automatiquement.")
+    c1.caption("Sauvegardé automatiquement.")
     if c2.button("Recommencer à zéro", key="restart"):
         acc.Accounts().clear_draft(user)
         st.session_state["inv"] = {"step": 0, "reached": 0}
@@ -1191,5 +1191,5 @@ if user:
             del st.session_state[key_]
         st.rerun()
 else:
-    st.caption("💾 Invité : parcours non sauvegardé.")
+    st.caption("Invité : parcours non sauvegardé.")
 disclaimer()

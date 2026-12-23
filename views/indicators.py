@@ -74,7 +74,7 @@ with st.container(border=True):
     section("3. Valeur pour chaque portefeuille et chaque actif", "Barres triées · portefeuilles en couleur pleine, actifs en clair")
     fig = base_figure("", 60 + 32 * len(order))
     fig.add_trace(go.Bar(x=order.values, y=order.index, orientation="h",
-                         marker=dict(color=[colors.get(s, "#8E8FB5") for s in order.index],
+                         marker=dict(color=[colors.get(s, "#9B98AA") for s in order.index],
                                      opacity=[1.0 if s in pr else 0.55 for s in order.index]),
                          text=[fr_val(v, meta["unite"]) for v in order.values], textposition="outside",
                          hovertemplate="%{y} : %{text}<extra></extra>"))
@@ -112,7 +112,7 @@ with st.container(border=True):
             roll = _rolling(cle, ser, bench_r, rf, ppy, win, step, w)
             if len(roll):
                 fig.add_trace(go.Scatter(x=roll.index, y=roll.values, name=s, mode="lines",
-                                         line=dict(color=colors.get(s, "#8E8FB5"), width=2)))
+                                         line=dict(color=colors.get(s, "#9B98AA"), width=2)))
     if meta["unite"] == "pct":
         fig.update_yaxes(tickformat=".0%")
     fig.update_layout(hovermode="x unified", legend=dict(orientation="h", y=-0.15, yanchor="top", xanchor="left", x=0))

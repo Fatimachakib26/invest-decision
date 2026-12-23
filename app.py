@@ -73,7 +73,7 @@ if st.session_state.pop("landing", False):
     has_plan = bool(user and Accounts().plans(user))
     st.switch_page(HOME if has_plan else PLAN)
 start_daily_alerts()
-render_nav(MAIN, TOOLS)
+render_nav(MAIN, TOOLS, current)
 if current.url_path in extra:
     st.page_link(TOOLS, label="Plus d'outils", icon=":material/arrow_back:")
 try:

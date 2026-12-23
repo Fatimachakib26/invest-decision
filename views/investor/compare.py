@@ -25,7 +25,7 @@ if len(pick) < 2:
     st.stop()
 
 fmt = lambda v: money(v, ctx["ccy"])  # noqa: E731
-ICON = {"ok": "✅", "attention": "🟠", "alerte": "⛔", "info": "", "inconnu": "❔"}
+ICON = {"ok": "✓", "attention": "△", "alerte": "✕", "info": "", "inconnu": "?"}
 essential = {}
 for i in pick:
     a = O.four_answers(opps[i], ctx["loss"], ctx["amount"], fmt)
@@ -42,14 +42,14 @@ st.dataframe(pd.DataFrame(essential), width="stretch")
 over = [i for i in pick if O.loss_gap(-opps[i].mesures.get("Baisse maximale", float("nan")), ctx["loss"])["depasse"]]
 if over:
     st.error(f"Perte possible supérieure à la perte que vous acceptez ({pct(ctx['loss'], 0)}) : "
-             f"{', '.join(over)}.", icon="⛔")
+             f"{', '.join(over)}.", icon=":material/block:")
 best = max(pick, key=lambda i: (opps[i].compatibilite, opps[i].score or 0))
 st.caption(f"Le plus compatible avec votre profil dans cette sélection : **{best}** ({opps[best].compatibilite} %). "
            "Ce n'est pas une recommandation d'achat. Gains et pertes : historique, pas une promesse.")
 
 next_actions(best, pick, "compare")
 
-with st.expander("🔬 Indicateurs avancés (scores, sous-notes, graphiques)"):
+with st.expander("Indicateurs avancés (scores, sous-notes, graphiques)"):
     rows = {}
     for i in pick:
         o, m = opps[i], opps[i].mesures
@@ -68,13 +68,13 @@ with st.expander("🔬 Indicateurs avancés (scores, sous-notes, graphiques)"):
         fig.add_bar(x=pick, y=[opps[i].score or 0 for i in pick], name="Score /100")
         fig.add_bar(x=pick, y=[opps[i].compatibilite for i in pick], name="Compatibilité %")
         fig.update_layout(barmode="group", height=320, title="Score et compatibilité", yaxis_range=[0, 100],
-                          legend=dict(orientation="h", y=-0.2))
+                          legend=dict(orientation="h", x=0, xanchor="left", y=-0.2, yanchor="top"))
         st.plotly_chart(fig, width="stretch")
     with c2:
         px = ctx["prices"][pick].dropna(how="all").iloc[-3 * 252:]
         base = px.apply(lambda s: s / s.dropna().iloc[0] * 100)
         fig2 = go.Figure([go.Scatter(x=base.index, y=base[c], name=c) for c in pick])
-        fig2.update_layout(height=320, title="Évolution sur 3 ans (base 100)", legend=dict(orientation="h", y=-0.2))
+        fig2.update_layout(height=320, title="Évolution sur 3 ans (base 100)", legend=dict(orientation="h", x=0, xanchor="left", y=-0.2, yanchor="top"))
         st.plotly_chart(fig2, width="stretch")
     st.caption("Cours de clôture convertis dans la devise choisie. Le passé ne garantit pas l'avenir.")
 disclaimer()

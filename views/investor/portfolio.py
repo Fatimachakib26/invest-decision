@@ -41,7 +41,7 @@ def drop_tx(tx_id: str) -> None:
 
 
 if not user:
-    st.info("Sans compte, vos achats sont oubliés quand vous fermez la page.", icon="💾")
+    st.info("Sans compte, vos achats sont oubliés quand vous fermez la page.", icon=":material/save:")
 txs = [t for t in load_tx() if t.get("devise_portefeuille", base) == base]
 d = load_market(code, base)
 m = MARKETS[code]
@@ -80,20 +80,20 @@ with tab_buy:
                     st.session_state["flash_pf"] = "Achat enregistré."
                     st.rerun()
 if st.session_state.get("flash_pf"):
-    st.toast(st.session_state.pop("flash_pf"), icon="✅")
+    st.toast(st.session_state.pop("flash_pf"), icon=":material/check_circle:")
 with tab_sum:
     if not txs:
         st.info("Aucun achat noté pour le moment : ouvrez l'onglet « Noter un achat ».")
     else:
         for a in ledger.alertes:
-            st.warning(a, icon="⚠️")
+            st.warning(a, icon=":material/warning:")
         c = st.columns(3)
         c[0].metric("Valeur aujourd'hui", money(val["valeur"], base) if val["valeur"] is not None else "incomplète")
         c[1].metric("Argent versé", money(ledger.apports, base))
         c[2].metric("Gain ou perte", money(val["valeur"] - ledger.apports, base) if val["valeur"] is not None else "—")
         if val["manquants"]:
             st.warning(f"Pas de cours pour : {', '.join(val['manquants'])}. La valeur totale n'est pas calculée "
-                       "(aucune estimation inventée). Saisissez un prix manuel ci-dessous.", icon="🕳️")
+                       "(aucune estimation inventée). Saisissez un prix manuel ci-dessous.", icon=":material/info:")
             with st.form("manual"):
                 cols = st.columns(min(4, len(val["manquants"])))
                 newp = {t: cols[i % len(cols)].number_input(f"Prix de {t} ({base})", min_value=0.0, value=None,

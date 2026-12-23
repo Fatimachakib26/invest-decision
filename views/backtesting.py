@@ -201,13 +201,13 @@ with tabs[3]:
         section("La surperformance est-elle statistiquement significative ?",
                 f"Test de Memmel (2003) sur {num(len(bt.returns), 0)} séances · bootstrap 1 000 tirages (graine 42)")
         st.dataframe(disp.style.apply(lambda col: [
-            "color:#F43F5E;font-weight:700" if (col.name == "p-valeur" and not pd.isna(p) and p < 0.05) else ""
+            "color:#E879C9;font-weight:700" if (col.name == "p-valeur" and not pd.isna(p) and p < 0.05) else ""
             for p in sig["p-valeur"]], axis=0), width="stretch")
         n_sig = int((sig["p-valeur"] < 0.05).sum())
         widest = (sig["IC 95 % haut"] - sig["IC 95 % bas"]).mean()
         explain(
             "H0 : « la stratégie a le même Sharpe que le 1/N ». z mesure l'écart en nombre d'écarts-types ; "
-            "p < 0,05 (en rouge) permet de rejeter H0. L'intervalle de confiance montre l'incertitude sur le Sharpe "
+            "p < 0,05 (en orchidée) permet de rejeter H0. L'intervalle de confiance montre l'incertitude sur le Sharpe "
             "lui-même.",
             f"<b>{n_sig} stratégie(s) sur {len(sig) - 1}</b> diffèrent significativement du 1/N. Les intervalles de "
             f"confiance ont une largeur moyenne de {num(widest)} point de Sharpe : avec quelques années de données, "
@@ -252,7 +252,7 @@ with tabs[4]:
         n_beat = int((g > ref).sum().sum())
         explain(
             "Chaque case est un test rétrospectif complet du Sharpe maximal avec une fenêtre d'estimation (lignes) et un "
-            "plafond de poids (colonnes). Cyan : mieux que le 1/N ; rouge : moins bien.",
+            "plafond de poids (colonnes). Mauve : mieux que le 1/N ; orchidée : moins bien.",
             f"<b>{n_beat} configurations sur {g.notna().sum().sum()}</b> battent le 1/N (Sharpe {num(ref)}). "
             f"Meilleure : fenêtre {g.index[bw]} séances, plafond {round(g.columns[bc] * 100)} % "
             f"(Sharpe {num(g.values[bw, bc])}). En moyenne sur les fenêtres : plafond "

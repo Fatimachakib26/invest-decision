@@ -7,8 +7,9 @@ from components.account_forms import login_form, signup_form
 from components.example import EXAMPLE, FEES, example_done, render_example
 from components.investor_ui import disclaimer, money
 from components.session import enter_guest
-from components.simple_ui import scenarios_bar
-from components.theme import LOGO_SVG, html
+from components.sidebar import render_brand
+from components.simple_ui import panel_title, scenarios_bar
+from components.theme import html
 from core.investor.projection import project
 
 
@@ -24,11 +25,10 @@ def _example() -> dict:
     return {"verse": r["Total versé"], "bas": r["Pessimiste (10 %)"], "med": r["Médian"], "haut": r["Optimiste (90 %)"]}
 
 
-mode = st.session_state.get("home_mode")
-with st.container(key="narrow_home"):
-    if mode is None:
-        html(f'<div class="s-brand">{LOGO_SVG}<b>Invest Décision</b></div>')
-        html("""<h1 class="s-h1">Un plan d'investissement clair, en 2 minutes.</h1>
+def welcome() -> None:
+    left, right = st.columns([1.05, 1], gap="large", vertical_alignment="center")
+    with left:
+        html("""<div class="m-kick">Aide à la décision d'investissement</div><h1 class="s-h1">Un plan d'investissement clair, en 2 minutes.</h1>
 <p class="s-lead">Répondez à 8 questions simples. Vous verrez combien vous pourriez gagner, combien vous pourriez perdre,
 et quoi faire ensuite.</p>""")
         c1, c2 = st.columns([3, 2])
@@ -38,14 +38,22 @@ et quoi faire ensuite.</p>""")
             st.rerun()
         c2.button("J'ai déjà un compte", width="stretch", on_click=_mode, args=("login",), key="cta_login")
         html('<p class="s-facts">Sans inscription · Gratuit · Aucun ordre n\'est passé en bourse</p>')
-        ex = _example()
-        with st.container(border=True):
-            html(f'<div class="s-tag">Exemple fictif</div><p class="s-q">Salma place {money(20_000, "MAD")}, puis '
-                 f'{money(500, "MAD")} par mois pendant 10 ans.</p>')
-            scenarios_bar(ex["verse"], ex["bas"], ex["med"], ex["haut"], "MAD")
         with st.container(key="links_home", horizontal=True, vertical_alignment="center"):
             st.button("Voir l'exemple pas à pas", type="tertiary", on_click=_mode, args=("example",))
             st.page_link("views/investor/presentation.py", label="Présentation du projet")
+    ex = _example()
+    with right.container(border=True):
+        html('<div class="s-tag">Exemple fictif</div>')
+        panel_title("Ce que Salma pourrait avoir dans 10 ans",
+                    f'{money(20_000, "MAD")} au départ, puis {money(500, "MAD")} par mois')
+        scenarios_bar(ex["verse"], ex["bas"], ex["med"], ex["haut"], "MAD")
+
+
+mode = st.session_state.get("home_mode")
+render_brand()
+with st.container(key="narrow_home" if mode else "wide_home"):
+    if mode is None:
+        welcome()
     elif mode == "example":
         st.button("← Retour", type="tertiary", on_click=_mode, args=(None,))
         render_example("login")

@@ -23,7 +23,7 @@ from dataclasses import asdict, dataclass, field
 COMPATIBLE, A_ADAPTER, INCOMPATIBLE, NON_VERIFIABLE = "compatible", "a_adapter", "incompatible", "non_verifiable"
 LABELS = {COMPATIBLE: "Compatible", A_ADAPTER: "À adapter", INCOMPATIBLE: "Incompatible",
           NON_VERIFIABLE: "Non vérifiable"}
-ICONS = {COMPATIBLE: "✅", A_ADAPTER: "🟠", INCOMPATIBLE: "⛔", NON_VERIFIABLE: "❔"}
+ICONS = {COMPATIBLE: "✓", A_ADAPTER: "△", INCOMPATIBLE: "✕", NON_VERIFIABLE: "?"}
 
 # Seuils documentés (repères prudents, modifiables)
 SINGLE_LIMIT = 0.10        # une action individuelle

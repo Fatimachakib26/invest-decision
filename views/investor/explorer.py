@@ -22,9 +22,9 @@ MKT = {"Maroc · MAD": ("MA", "MAD"), "International · USD": ("INT", "USD")}
 default = next((k for k, v in MKT.items() if v[0] == inv.get("market", "MA")), "Maroc · MAD")
 code, ccy = MKT[st.segmented_control("Marché", list(MKT), default=default, key="ex_mkt") or default]
 DEMO = bool(st.session_state.get("demo"))
-st.caption("🌍 " + market_note(code, ccy, residence))
+st.caption("" + market_note(code, ccy, residence))
 if DEMO:
-    st.warning("**Mode démo : cours FICTIFS.** La qualité des données n'est pas notée.", icon="🧪")
+    st.warning("**Mode démo : cours FICTIFS.** La qualité des données n'est pas notée.", icon=":material/science:")
 m = MARKETS[code]
 d = load_market(code, ccy)
 prices = d["prix"] if d is not None else pd.DataFrame()
@@ -84,7 +84,7 @@ for r in records:
 df = pd.DataFrame(rows)
 
 if st.session_state.pop("ex_tab_hint", None) and st.session_state.get("ex_pick"):
-    st.info(f"**{st.session_state['ex_pick']}** est présélectionné : ouvrez l'onglet « Fiche détaillée ».", icon="🔍")
+    st.info(f"**{st.session_state['ex_pick']}** est présélectionné : ouvrez l'onglet « Fiche détaillée ».", icon=":material/search:")
 tab_s, tab_w, tab_f, tab_i = st.tabs(["Recherche", "Ma liste de surveillance", "Fiche détaillée", "Importer des données vérifiées"])
 with tab_s:
     q = st.text_input("Rechercher (nom ou code)", placeholder="ex. or, SPY, obligations")
@@ -153,7 +153,7 @@ with tab_f:
         st.markdown(f"**Accès** : {P.ACCESS[rec.acces]}")
         note = P.exchange_control_note(residence, rec.devise, ccy)
         if note:
-            st.caption("🔎 " + note)
+            st.caption("" + note)
         desc = rec.caracteristiques.get("description")
         if desc:
             st.write(desc)

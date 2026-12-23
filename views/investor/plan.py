@@ -8,7 +8,7 @@ import streamlit as st
 from components.account_forms import login_form, signup_form
 from components.investor_ui import disclaimer, load_market, money, pct, sources_text
 from components.plan_data import strategies
-from components.simple_ui import allocation, choices, growth_chart, scenarios_bar
+from components.simple_ui import allocation, choices, growth_chart, hero, panel_title, scenarios_bar
 from components.theme import html
 from core.investor import simple_plan as S
 from core.investor.accounts import Accounts
@@ -157,32 +157,42 @@ def result() -> None:
     paid, low, mid, high = r["Total versé"], r["Pessimiste (10 %)"], r["Médian"], r["Optimiste (90 %)"]
     if demo:
         html('<div class="s-tag">Données fictives</div>')
-    html(f'<h1 class="s-h1 sm">Votre plan : {S.SHORT_PROFILE[p.profile]}</h1><p class="s-lead">Placez '
-         f'<b>{money(first, c)}</b>' + (f', puis <b>{money(monthly, c)} par mois</b>' if monthly else "")
-         + f', pendant <b>{years} an{"s" if years > 1 else ""}</b>.'
-         + (f' Gardez <b>{money(inv["initial"] - first, c)}</b> sur votre compte.' if p.share < 1 else "") + "</p>")
+    loss, unit = first * p.worst, f'an{"s" if years > 1 else ""}'
+    hero("Résultat", f"Votre plan : {S.SHORT_PROFILE[p.profile]}",
+         f'Placez <b>{money(first, c)}</b>' + (f', puis <b>{money(monthly, c)} par mois</b>' if monthly else "")
+         + f', pendant <b>{years} {unit}</b>.'
+         + (f' Gardez <b>{money(inv["initial"] - first, c)}</b> sur votre compte.' if p.share < 1 else ""),
+         [("Le plus probable", money(mid, c), f"dans {years} {unit}, selon la simulation"),
+          ("Vous aurez versé", money(paid, c), f"en {years} {unit}"),
+          ("Si ça se passe mal", money(low, c), "1 cas sur 10 fait pire"),
+          ("Pire baisse passée", "−" + pct(p.worst, 0), f'depuis {p.res["r"].index[0]:%Y}')])
     if p.adapted:
         html(f'<div class="s-note">{p.adapted}</div>')
 
-    html(f'<h2 class="s-h2">Ce que vous pourriez avoir dans {years} an{"s" if years > 1 else ""}</h2>')
-    with st.container(border=True):
-        scenarios_bar(paid, low, mid, high, c)
-
-    html('<h2 class="s-h2">Où placer l\'argent</h2>')
     m = MARKETS[inv["market"]]
     w = p.res["w"].sort_values(ascending=False)
     rows = [{"nom": S.SIMPLE_NAMES.get(t, m.asset(t).nom), "classe": m.asset(t).classe, "part": float(v),
              "montant": first * float(v)} for t, v in w.items()]
-    with st.container(border=True):
+    with st.container(key="cols_growth"):
+        left, right = st.columns([1.7, 1])
+    with left.container(border=True, height="stretch"):
+        panel_title("Évolution possible", f"Simulation sur {years} {unit}, frais déduits")
+        growth_chart(p.res["pj"], years, c, "plan_growth", 340)
+    with right.container(border=True, height="stretch"):
+        panel_title("Où placer l'argent", "Part et montant de départ")
         allocation(rows, c)
 
-    html('<h2 class="s-h2">Le risque à accepter</h2>')
-    loss = first * p.worst
-    with st.container(border=True):
+    with st.container(key="cols_risk"):
+        left, right = st.columns([1.25, 1])
+    with left.container(border=True, height="stretch"):
+        panel_title(f"Ce que vous pourriez avoir dans {years} {unit}")
+        scenarios_bar(paid, low, mid, high, c)
+    with right.container(border=True, height="stretch"):
+        panel_title("Le risque à accepter")
         html(f'<p class="s-risk">Dans le pire moment depuis {p.res["r"].index[0]:%Y}, ce plan aurait baissé de '
-             f'<b>{pct(p.worst, 0)}</b> : {money(first, c)} seraient devenus <b>{money(first - loss, c)}</b>. '
+             f'<b>{pct(p.worst, 0)}</b> : <span>{money(first, c)}</span> seraient devenus <b>{money(first - loss, c)}</b>. '
              'Une baisse plus forte reste possible.</p>')
-        st.markdown("**Si cela arrivait, garderiez-vous votre plan ?**")
+        st.markdown("**Si cela arrivait, garderiez-vous votre\u00a0plan\u00a0?**")
         a, b = st.columns(2)
         yes = a.button("Oui, enregistrer mon plan", type="primary", width="stretch", key="yes")
         lower = ORDER.index(p.profile) > 0
@@ -209,12 +219,11 @@ def result() -> None:
             if done:
                 store(dict(plan, investisseur=ss.get("user_name", "")))
 
-    html('<h2 class="s-h2">Avant d\'investir</h2>')
     with st.container(border=True):
+        panel_title("Avant d'investir")
         st.markdown("\n".join(f"- {x}" for x in [*p.checks, "Cette plateforme ne passe aucun ordre : vous achetez "
                                                  "auprès de votre banque ou de votre courtier."]))
     with st.expander("Comprendre ces chiffres"):
-        growth_chart(p.res["pj"], years, c, "plan_growth")
         st.markdown(
             f"- **Frais comptés** : environ {money(r['Frais payés (médian)'], c)} sur {years} ans, déjà déduits.\n"
             f"- **Rendement supposé** : {pct(p.res['s'].rendement_attendu)} par an avant frais annuels. "
@@ -237,11 +246,11 @@ def result() -> None:
         st.button("Recommencer", type="tertiary", on_click=restart, icon=":material/restart_alt:")
 
 
-with st.container(key="narrow_plan"):
-    screen = inv.get("ecran", N if S.complete(inv) else 0)
-    if screen >= N and not S.complete(inv):                 # réponse manquante : retour à la première
-        done = {"montants": (inv.get("initial") or 0) > 0, "duree": bool(inv.get("horizon")), "reserve": "emergency" in inv}
-        screen = next(i for i, (k, *_) in enumerate(S.SCREENS) if not done.get(k, k in answers))
+screen = inv.get("ecran", N if S.complete(inv) else 0)
+if screen >= N and not S.complete(inv):                     # réponse manquante : retour à la première
+    done = {"montants": (inv.get("initial") or 0) > 0, "duree": bool(inv.get("horizon")), "reserve": "emergency" in inv}
+    screen = next(i for i, (k, *_) in enumerate(S.SCREENS) if not done.get(k, k in answers))
+with st.container(key="narrow_plan" if screen < N else "wide_plan"):
     if screen < N:
         question(screen)
     else:

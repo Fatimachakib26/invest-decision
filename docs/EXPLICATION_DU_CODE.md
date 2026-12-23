@@ -52,7 +52,7 @@ QuantInvest_Pro/
 │       ├── notify.py         Alertes et envoi d'e-mails (SMTP)
 │       └── decision.py       Fiche de décision HTML
 ├── backend/                  BASE DE DONNÉES : comptes, sessions, plans, achats, alertes
-├── components/               BRIQUES D'INTERFACE (cartes, graphiques, barre latérale)
+├── components/               BRIQUES D'INTERFACE (cartes, graphiques, barre de navigation)
 ├── views/investor/           PAGES (parcours, suivi, tableau de bord, marchés…)
 ├── scripts/alert_watcher.py  Surveillance des plans, chaque minute
 └── tests/                    tests automatiques (pytest)
@@ -89,7 +89,7 @@ Le choix de garder `core/` sans Streamlit permet de tester chaque calcul avec `p
 
 **Fonctionnement :**
 - **Utilisateur non connecté :** seule `login.py` est accessible, avec `presentation.py`. Les adresses des pages privées (dashboard, journey…) renvoient aussi vers `login.py`. Ainsi, un rechargement de page n'affiche jamais « Page not found ».
-- **Utilisateur connecté :** les pages sont groupées en sections (`Vue d'ensemble`, `Investir`, `Marchés`, `Apprendre`). Elles sont passées à `st.navigation(..., position="hidden")`. La barre latérale personnalisée (`components/sidebar.py`) les affiche.
+- **Utilisateur connecté :** les pages sont groupées en sections (`Vue d'ensemble`, `Investir`, `Marchés`, `Apprendre`). Elles sont passées à `st.navigation(..., position="hidden")`. La barre du haut (`components/sidebar.py`) les affiche ; sur téléphone, elle devient une barre en bas de l'écran.
 
 **État du parcours :** tout le parcours vit dans un seul dictionnaire, `st.session_state["inv"]` :
 

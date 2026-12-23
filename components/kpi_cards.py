@@ -15,7 +15,7 @@ class KPI:
     icon: str = "📈"
     help: str = ""               # explication affichée en infobulle
     foot: str = ""
-    signed: bool = False         # colorer en vert / rouge selon le signe
+    signed: bool = False         # colorer en mauve / orchidée selon le signe
 
 
 def to_french(s: str) -> str:
