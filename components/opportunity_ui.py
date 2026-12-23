@@ -8,7 +8,7 @@ from components.investor_ui import load_market
 from core.investor import opportunity as O
 from core.investor import providers as P
 from core.investor.markets import MARKETS
-from core.investor.profile import ACCEPTED_LOSS, ORDER, PROFILES
+from core.investor.profile import ORDER, PROFILES, accepted_loss
 
 MKT = {"Maroc · MAD": ("MA", "MAD"), "International · USD": ("INT", "USD")}
 
@@ -29,7 +29,7 @@ def context(key: str) -> dict | None:
             profile = st.selectbox("Profil (faites le questionnaire pour le personnaliser)", ORDER, index=1,
                                    format_func=lambda k: PROFILES[k].nom, key=f"{key}_prof")
     horizon = inv.get("horizon")
-    loss = ACCEPTED_LOSS[inv["answers"]["perte"]] if "perte" in inv.get("answers", {}) else None
+    loss = accepted_loss(inv.get("answers"))
     demo = bool(st.session_state.get("demo"))
     st.caption("" + O.market_note(code, ccy, inv.get("residence", "MA")))
     if demo:

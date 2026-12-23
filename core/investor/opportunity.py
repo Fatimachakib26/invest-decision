@@ -195,11 +195,11 @@ def assess(asset_id: str, nom: str, prices: pd.Series, profile: str, horizon: in
                        bool(asset_ccy and investor_ccy and asset_ccy != investor_ccy) or acces == "simulation")
 
 
-def profile_summary(profile: str, points: int | None, horizon: int | None, initial: float, monthly: float,
+def profile_summary(profile: str, detail: str, horizon: int | None, initial: float, monthly: float,
                     loss_accepted: float | None, capacity_limit: str | None, money_fmt) -> list[str]:
     """Synthèse personnalisée du profil, en phrases simples."""
     p = PROFILES[profile]
-    out = [f"Votre profil est **{p.nom}**" + (f" ({points}/24 points)" if points else "") + f". Votre objectif : {p.objectif}"]
+    out = [f"Votre profil est **{p.nom}**" + (f" ({detail})" if detail else "") + f". Votre objectif : {p.objectif}"]
     if horizon:
         out.append(f"Votre horizon de **{horizon} ans** " + ("respecte" if horizon >= p.horizon_conseille else
                    "est plus court que") + f" la durée conseillée pour ce profil ({p.horizon_conseille} ans minimum).")

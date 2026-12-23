@@ -64,7 +64,7 @@ st.markdown("""
 | 0:15 – 0:50 | Mon plan | 8 questions, une par écran | « Pas de jargon, et les pertes sont montrées en dirhams. » |
 | 0:50 – 1:20 | Résultat | Trois issues, répartition, risque à accepter | « On montre ce qu'on peut perdre avant de proposer. » |
 | 1:20 – 1:35 | Non, moins de risque | Le plan se recalcule | « Le plan s'adapte à la personne, pas l'inverse. » |
-| 1:35 – 2:00 | Simulateur, 3 cas | Prudent, modéré, dynamique côte à côte | « La décision reste à l'investisseur. » |
+| 1:35 – 2:00 | Simulateur, 3 cas | Prudent, équilibré, dynamique côte à côte | « La décision reste à l'investisseur. » |
 """)
 st.caption("Sans Internet : Mon compte → Utiliser des données fictives.")
 disclaimer()

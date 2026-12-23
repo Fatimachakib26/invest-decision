@@ -4,7 +4,7 @@ from __future__ import annotations
 
 def money(x: float, ccy: str, d: int = 0) -> str:
     x = 0.0 if round(x, d) == 0 else x          # jamais « −0 »
-    s = f"{x:,.{d}f}".replace(",", " ").replace(".", ",")
+    s = f"{x:,.{d}f}".replace(",", "\u00a0").replace(".", ",")
     return f"{s.replace('-', '−')}\u00a0{ccy}"
 
 

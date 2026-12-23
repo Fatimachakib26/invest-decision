@@ -15,9 +15,8 @@ from typing import Callable
 from core.investor.capacity import combine
 from core.investor.formats import money, pct
 from core.investor.planner import Planner
-from core.investor.profile import ACCEPTED_LOSS, ORDER, PROFILES, QUESTIONS, compute_profile, horizon_answer
+from core.investor.profile import ACCEPTED_LOSS, ORDER, PROFILES, QUESTIONS, accepted_loss, compute_profile, horizon_answer
 from core.investor.projection import risk_report
-from core.investor.suitability import INCOMPATIBLE
 
 # Noms courants des placements (le nom exact reste visible dans la fiche détaillée)
 SIMPLE_NAMES = {
@@ -27,42 +26,30 @@ SIMPLE_NAMES = {
 }
 SHORT_PROFILE = {"conservateur": "Prudent", "modere": "Modéré", "equilibre": "Équilibré", "agressif": "Dynamique"}
 
-# Écrans du questionnaire : (clé, titre, aide, réponses courtes). Les réponses suivent l'ordre et les points
-# de core.investor.profile.QUESTIONS : seule la formulation est simplifiée.
-SCREENS = [
-    ("objectif", "Que voulez-vous faire de cet argent ?", "",
-     ["Le protéger avant tout", "Avoir un petit revenu régulier", "Un équilibre entre sécurité et croissance",
-      "Le faire grandir le plus possible"]),
-    ("montants", "Combien voulez-vous placer ?", "Gardez à part l'argent dont vous aurez besoin bientôt.", None),
-    ("duree", "Pendant combien d'années pouvez-vous le laisser ?",
-     "Plus la durée est longue, plus on a le temps de se remettre d'une baisse.", None),
-    ("perte", "Quelle baisse pourriez-vous accepter en une mauvaise année ?", "", None),
-    ("reaction", "Votre placement perd 15 % en quelques mois. Que faites-vous ?", "",
-     ["Je vends tout", "Je vends une partie", "J'attends que ça remonte", "J'en profite pour acheter plus"]),
-    ("part", "Cet argent représente quelle part de toute votre épargne ?", "",
-     ["Plus de 75 %, presque tout", "Entre 50 % et 75 %", "Entre 25 % et 50 %", "Moins de 25 %"]),
-    ("reserve", "Avez-vous 3 à 6 mois de dépenses de côté, en plus ?",
-     "C'est votre réserve en cas d'imprévu. Elle ne doit pas être investie.",
-     ["Oui", "Non", "Je ne sais pas"]),
-    ("connaissance", "Connaissez-vous les placements en bourse ?", "",
-     ["Pas du tout", "Un peu", "Bien", "Très bien, j'investis régulièrement"]),
-]
+# Écrans du questionnaire : (clé, titre, aide, réponses). Le montant, puis les 7 questions du profil.
+HELP = {
+    "horizon": "Plus la durée est longue, plus on a le temps de se remettre d'une baisse.",
+    "capacite": "C'est une réserve de 3 à 6 mois de dépenses, en plus de cet argent. Elle ne doit pas être investie.",
+}
+SCREENS = [("montants", "Combien voulez-vous placer ?", "Gardez à part l'argent dont vous aurez besoin bientôt.", None),
+           *[("duree" if k == "horizon" else k, q, HELP.get(k, ""), None if k == "horizon" else opts)
+             for k, q, opts in QUESTIONS]]
 MIN_SHARE = 0.20        # en dessous, un plan en bourse n'a plus de sens
-RESERVE = ["oui", "non", None]
-LOSS_LABELS = ["Aucune baisse", "Jusqu'à 5 %", "Jusqu'à 15 %", "Plus de 20 %"]
 
 
 def loss_options(amount: float, ccy: str) -> list[str]:
-    """Réponses « perte » illustrées avec le montant de l'investisseur."""
-    if amount <= 0:
-        return LOSS_LABELS
-    return [LOSS_LABELS[0]] + [f"{lab} · {money(amount * x, ccy)} sur {money(amount, ccy)}"
-                               for lab, x in zip(LOSS_LABELS[1:], (0.05, 0.15, 0.20))]
+    """Réponses « compromis » avec la baisse acceptée, illustrée par le montant de l'investisseur."""
+    opts = next(o for k, _, o in QUESTIONS if k == "compromis")
+    out = []
+    for o, x in zip(opts, ACCEPTED_LOSS):
+        loss = f"baisse de {pct(x, 0)} au plus" + (f", soit {money(amount * x, ccy)}" if amount > 0 else "")
+        out.append(f"{o} ({loss})")
+    return out
 
 
 def complete(inv: dict) -> bool:
     a = inv.get("answers", {})
-    return (all(k in a for k, *_ in QUESTIONS if k != "horizon") and "emergency" in inv and bool(inv.get("horizon"))
+    return (all(k in a for k, *_ in QUESTIONS if k != "horizon") and bool(inv.get("horizon"))
             and (inv.get("initial", 0) or 0) + (inv.get("monthly", 0) or 0) > 0)
 
 
@@ -76,6 +63,7 @@ class SimplePlan:
     adapted: str = ""                         # explication si une version plus prudente a été retenue
     worst: float = 0.0                        # pire baisse passée (fraction positive)
     accepted: float = 0.0
+    investor: str = ""                        # profil de l'investisseur (le plan peut être plus prudent)
     share: float = 1.0                        # part de l'argent à placer ; le reste demeure sur un compte
     checks: list[str] = field(default_factory=list)       # points à vérifier, en langage courant
 
@@ -85,8 +73,15 @@ def set_profile(inv: dict) -> str:
     inv["answers"]["horizon"] = horizon_answer(inv["horizon"])
     r = compute_profile(inv["answers"])
     retained = combine(r.profil, Planner(inv).capacity())
-    inv.update(profile=retained, profile_calc=retained, score=r.score, stocks=[], strategy=None)
+    inv.update(profile=retained, profile_calc=retained, profil_detail=r.detail, compte=r.compte, limites=r.plafonds, stocks=[], strategy=None)
     return retained
+
+
+def blocking(suit) -> list:
+    """Contrôles essentiels non respectés qu'un plan plus prudent peut corriger.
+
+    L'épargne de précaution n'en fait pas partie : aucun plan ne la remplace. Elle est demandée en premier à l'écran."""
+    return [c for c in suit.non_respectees if c.essentielle and c.code != "precaution"]
 
 
 def build(inv: dict, d: dict, strategies: Callable, demo: bool = False, start: str | None = None) -> SimplePlan:
@@ -94,7 +89,8 @@ def build(inv: dict, d: dict, strategies: Callable, demo: bool = False, start: s
 
     `start` : profil de départ (bouton « Moins de risque »). `inv` reçoit le profil et la stratégie retenus."""
     planner = Planner(inv, demo)
-    accepted = ACCEPTED_LOSS[inv["answers"]["perte"]]
+    accepted = accepted_loss(inv["answers"])
+    mine = SHORT_PROFILE[inv["profile_calc"]]
     top = start or inv["profile_calc"]
     first = None
     for profile in reversed(ORDER[:ORDER.index(top) + 1]):
@@ -106,10 +102,17 @@ def build(inv: dict, d: dict, strategies: Callable, demo: bool = False, start: s
             suit = planner.suitability(res)
             worst = abs(risk_report(res["r"], 1.0)["drawdown"])
             first = worst if first is None else first
-            if suit.statut != INCOMPATIBLE and "perte" not in {c.code for c in suit.non_respectees}:
-                note = "" if first - worst <= 0.005 else (
-                    f"Version plus prudente retenue : la première aurait baissé de {pct(first, 0)} au pire, "
-                    f"vous acceptez {pct(accepted, 0)}.")
+            if not blocking(suit) and "perte" not in {c.code for c in suit.non_respectees}:
+                note = ""
+                if start:
+                    note = f"Vous avez demandé moins de risque : votre profil reste {mine}, le plan est {SHORT_PROFILE[profile]}."
+                elif profile != top:
+                    why = (f"a déjà baissé de {pct(first, 0)} et vous acceptez {pct(accepted, 0)}" if first > accepted
+                           else "ne respecte pas toutes vos réponses")
+                    note = f"Votre profil est {mine}, mais un plan {mine} {why} : voici un plan {SHORT_PROFILE[profile]}."
+                elif first - worst > 0.005:
+                    note = (f"Version plus prudente retenue : la première aurait baissé de {pct(first, 0)} au pire, "
+                            f"vous acceptez {pct(accepted, 0)}.")
                 return _result(inv, True, res, suit, worst, accepted, note)
     # Le plan le plus prudent (dernier essayé) reste trop risqué : n'en placer qu'une partie
     share = min(accepted / worst if worst else 1.0, PROFILES[profile].vol_max / res["s"].volatilite, 1.0)
@@ -120,8 +123,9 @@ def build(inv: dict, d: dict, strategies: Callable, demo: bool = False, start: s
         planner = Planner(part, demo)
         res = planner.results(pr, d)
         suit = planner.suitability(res)
-        if suit.statut != INCOMPATIBLE:
-            note = (f"Vous acceptez une baisse de {pct(accepted, 0)} : placez seulement {pct(share, 0)} de la somme et "
+        if not blocking(suit):
+            note = ("" if profile == inv["profile_calc"] else f"Votre profil est {mine}, le plan est {SHORT_PROFILE[profile]}. ") + (
+                    f"Vous acceptez une baisse de {pct(accepted, 0)} : placez seulement {pct(share, 0)} de la somme et "
                     "gardez le reste sur votre compte.")
             return _result(part, True, res, suit, worst, accepted, note, share)
     return _result(inv, False, res, suit, worst, accepted)
@@ -147,4 +151,7 @@ def _result(inv: dict, ok: bool, res: dict, suit, worst: float, accepted: float,
                           "acheter des fractions de part, ou un fonds équivalent moins cher.")
         elif c.code not in ("donnees", "perte", "risque"):
             checks.append(f"{c.libelle} : {c.detail}")
-    return SimplePlan(inv, ok, res, suit, inv["profile"], note, worst, accepted, share, checks)
+    if inv["profile"] == ORDER[0]:
+        checks.append("Si vous n'acceptez aucune baisse, préférez un compte sur carnet ou un dépôt à terme.")
+    return SimplePlan(inv, ok, res, suit, inv["profile"], note, worst, accepted,
+                      inv.get("profile_calc", inv["profile"]), share, checks)

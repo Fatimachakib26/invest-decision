@@ -13,6 +13,7 @@ import sqlalchemy as sa
 from backend import auth, store
 from backend import schema as S
 from backend.db import get_db
+from core.investor.profile import ANSWERS_VERSION, upgrade_answers
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -92,10 +93,11 @@ class Accounts:
         store.set_watched(self.db, username, items)
 
     def save_draft(self, username: str, draft: dict) -> None:
-        store.save_draft(self.db, username, draft)
+        store.save_draft(self.db, username, {**draft, "version_reponses": ANSWERS_VERSION})
 
     def draft(self, username: str) -> dict | None:
-        return store.draft(self.db, username)
+        saved = store.draft(self.db, username)
+        return upgrade_answers(saved) if saved else saved
 
     def clear_draft(self, username: str) -> None:
         store.clear_draft(self.db, username)
