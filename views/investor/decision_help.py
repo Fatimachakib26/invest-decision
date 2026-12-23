@@ -6,7 +6,7 @@ import html as h
 import pandas as pd
 import streamlit as st
 
-from components.investor_ui import disclaimer, html, money, page_header, pct
+from components.investor_ui import disclaimer, html, money, page_header, pct, term_columns, terms_caption
 from components.opportunity_ui import context, next_actions
 from core.investor import opportunity as O
 from core.investor.profile import PROFILES
@@ -113,7 +113,9 @@ for c in ["Rendement annualisé", "Volatilité", "Pire baisse", "Mois positifs",
     tab[c] = tab[c].map(lambda v: "—" if v is None or pd.isna(v) else pct(v))
 st.dataframe(tab, hide_index=True, width="stretch",
              column_config={"Score /100": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%d"),
-                            "Compatibilité %": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%d %%")})
+                            "Compatibilité %": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%d %%"),
+                            **term_columns("Volatilité", "Pire baisse", "Mois positifs")})
+terms_caption("Volatilité", "Pire baisse", "Mois positifs")
 if not ctx["known_profile"]:
     st.info("Profil choisi à la main : faites le questionnaire (« Mon profil investisseur ») pour une compatibilité "
             "personnalisée (horizon et perte acceptée).", icon="🧭")

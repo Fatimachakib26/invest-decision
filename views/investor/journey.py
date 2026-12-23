@@ -13,7 +13,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from components.investor_ui import (page_header, assistant, card, data_banner, demo_banner, disclaimer, market_prices, money,
-                                    pct, pe_ratios, takeaway, why)
+                                    pct, pe_ratios, takeaway, term_columns, terms_caption, why)
 from components.theme import html
 from config import COLORS
 from core.investor import accounts as acc
@@ -741,7 +741,9 @@ def step_strategies() -> None:
             "Stratégie": t["Stratégie"].map(strat_name), "Rendement annuel net": t["rendement"].map(pct),
             "Volatilité": t["volatilite"].map(pct), "Sharpe": t["sharpe"].map(lambda v: f"{v:.2f}".replace(".", ",")),
             "Pire baisse": t["drawdown"].map(pct), "En tête": t["en_tete"].map({True: "✓", False: ""}),
-            "Dans le profil": t["dans_profil"].map({True: "oui", False: "non"})}), hide_index=True, width="stretch")
+            "Dans le profil": t["dans_profil"].map({True: "oui", False: "non"})}), hide_index=True, width="stretch",
+            column_config=term_columns("Volatilité", "Sharpe", "Pire baisse"))
+        terms_caption("Volatilité", "Sharpe", "Pire baisse")
     why("\n".join(f"- {x}" for x in pr.raisons)
         + f"\n- Repères : « {REFERENCES['equipondere']} » et « {REFERENCES['sans_risque']} » ({pct(fees()['rf'], 2)} par an)."
           "\n- Règle : une stratégie n'est dite « dominante » que si elle est en tête dans au moins 60 % des périodes, "
@@ -1327,7 +1329,7 @@ def step_decision() -> None:
 # --------------------------------------------------------------------------- #
 # Affichage
 # --------------------------------------------------------------------------- #
-page_header("Trouver ma stratégie d'investissement", "4 étapes : situation, possibilités, comparaison, décision.", "Mon profil investisseur")
+page_header("Créer mon profil et explorer des stratégies", "4 étapes : situation, possibilités, comparaison, décision.", "Mon profil investisseur")
 demo_banner()
 if st.session_state.pop("resumed", None):
     st.toast("Parcours repris là où vous l'aviez laissé.", icon="💾")

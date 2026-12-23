@@ -374,3 +374,7 @@ Le moteur quantitatif est inchangé ; seules la présentation et l'exploitation 
 | Importante | « Et maintenant ? » après chaque synthèse (Synthèse, Comparateur, Décision) : Comparer, Simuler, Approfondir (placement présélectionné). |
 
 Synthèse : 4 cartes répondant aux 4 questions de l'investisseur. Gains possibles = rendements sur 1 an glissant observés (8 fois sur 10 entre le 10e et le 90e centile, médiane) ; pertes possibles = pire baisse historique. Historique, jamais une promesse. 219 tests.
+
+## Accueil et termes techniques
+- Accueil : phrase de bénéfice, deux choix distincts (« Découvrir avec un exemple · 2 min », « Créer mon profil · 10 min » en principal), parcours en 4 étapes, aperçu d'une fiche (données fictives, calculées avec le modèle de la démo), marchés disponibles indiqués ; textes secondaires éclaircis.
+- Définitions sur place (info-bulles et légendes) de Volatilité, Sharpe, Pire baisse et Mois positifs (`investor_ui.TERMS`).

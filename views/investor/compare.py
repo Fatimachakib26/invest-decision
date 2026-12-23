@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from components.investor_ui import disclaimer, money, page_header, pct
+from components.investor_ui import disclaimer, money, page_header, pct, terms_caption
 from components.opportunity_ui import context, next_actions
 from core.investor import opportunity as O
 
@@ -61,6 +61,7 @@ with st.expander("🔬 Indicateurs avancés (scores, sous-notes, graphiques)"):
                    **{f"Sous-note · {k}": ("non noté" if o.sous_notes[k] is None else o.sous_notes[k]) for k in O.SCALES},
                    "Historique": f"{m.get('annees', 0):.1f} ans"}
     st.dataframe(pd.DataFrame(rows), width="stretch")
+    terms_caption("Volatilité", "Pire baisse", "Mois positifs")
     c1, c2 = st.columns(2)
     with c1:
         fig = go.Figure()
