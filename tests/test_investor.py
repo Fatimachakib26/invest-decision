@@ -9,8 +9,8 @@ from core.investor.accounts import Accounts
 from core.investor.data import clean_fx, fx_rate, money_market, to_currency
 from core.investor.decision import build_sheet
 from core.investor.markets import INTERNATIONAL, MAROC, MODEL, SIMULATION, availability, entry_cost, fx_needed, fx_tickers
-from core.investor.profile import (DONT_KNOW, MAX_POINTS, PROFILES, QUESTIONS, coherence_alerts, compute_profile,
-                                   horizon_answer, influence, profile_from_points)
+from core.investor.profile import (DONT_KNOW, PROFILES, QUESTIONS, coherence_alerts, compute_profile,
+                                   horizon_answer, influence, profile_letter)
 from core.investor.projection import bootstrap_project, fx_effect, one_year_scenarios, project, risk_report
 from core.investor.selection import allocate, drift, score_stocks
 from core.investor.strategies import NAMES, choose, class_targets, net_of_costs, optimize, propose, simple_weights, walk_forward
@@ -43,37 +43,31 @@ def answers(i: int) -> dict:
 # --------------------------------------------------------------------------- #
 # Profil
 # --------------------------------------------------------------------------- #
-def test_profile_extremes_and_score():
-    assert len(QUESTIONS) == 6 and MAX_POINTS == 24
-    worst = {q: min(range(len(o)), key=lambda i, o=o: o[i][1]) for q, _, o in QUESTIONS}
-    best = {q: max(range(len(o)), key=lambda i, o=o: o[i][1]) for q, _, o in QUESTIONS}
-    low, high = compute_profile(worst), compute_profile(best)
-    assert low.profil == "conservateur" and low.points == 6
-    assert high.profil == "agressif" and high.points == 24 and not high.plafonds
+def test_reading_grid_majority():
+    assert len(QUESTIONS) == 7 and all(len(o) == 3 for *_, o in QUESTIONS)
+    for i, key in enumerate(("conservateur", "equilibre", "agressif")):
+        r = compute_profile(answers(i))
+        assert r.profil == r.profil_brut == key and r.detail == f"7 réponses {'ABC'[i]} sur 7"
+    assert not compute_profile(answers(2)).plafonds
 
 
-@pytest.mark.parametrize("points,expected", [(6, "conservateur"), (10, "conservateur"), (11, "modere"),
-                                             (15, "modere"), (16, "equilibre"), (20, "equilibre"),
-                                             (21, "agressif"), (24, "agressif")])
-def test_profile_thresholds(points, expected):
-    assert profile_from_points(points) == expected
+@pytest.mark.parametrize("a,b,c,letter", [(4, 2, 1, "A"), (2, 4, 1, "B"), (1, 2, 4, "C"),
+                                          (3, 3, 1, "A"), (1, 3, 3, "B"), (3, 1, 3, "A")])
+def test_ties_go_to_the_more_prudent_profile(a, b, c, letter):
+    assert profile_letter({"A": a, "B": b, "C": c}) == letter
 
 
 def best_answers() -> dict:
-    return {q: max(range(len(o)), key=lambda i, o=o: o[i][1]) for q, _, o in QUESTIONS}
+    return answers(2)
 
 
-def test_profile_prudence_rules_only_lower():
+@pytest.mark.parametrize("key,limit", [("horizon", "conservateur"), ("liquidite", "conservateur"),
+                                       ("capacite", "equilibre"), ("reaction", "equilibre")])
+def test_profile_prudence_rules_only_lower(key, limit):
     a = best_answers()
-    a["horizon"] = 0
+    a[key] = 0
     r = compute_profile(a)
-    assert r.profil_brut == "agressif" and r.profil == "conservateur" and r.plafonds
-    a = best_answers()
-    a["reaction"] = 0
-    assert compute_profile(a).profil == "modere"
-    a = best_answers()
-    a["perte"] = 0
-    assert compute_profile(a).profil == "conservateur"
+    assert r.profil_brut == "agressif" and r.profil == limit and len(r.plafonds) == 1
 
 
 def test_profile_missing_answer():
@@ -329,14 +323,14 @@ def test_availability_and_entry_cost():
 
 
 def test_coherence_alerts_and_influence():
-    a = answers(3)
-    a["perte"] = 1          # n'accepte que 5 % de perte
+    a = answers(2)
+    a["compromis"] = 0      # n'accepte que 10 % de perte
     alerts = coherence_alerts(a, "agressif", 50_000, 2, reserve=0, expenses=1000, ccy="MAD")
     text = " ".join(alerts)
-    assert len(alerts) >= 3 and "5%" in text.replace(" ", "")
-    assert coherence_alerts(answers(3), "conservateur", 1000, 20, reserve=10_000, expenses=1000) == []
-    assert "le plus prudent" in coherence_alerts(answers(0), "conservateur", 1000, 20)[0]
-    inf = influence(compute_profile(answers(3)))
+    assert len(alerts) >= 3 and "10%" in text.replace(" ", "")
+    assert coherence_alerts(answers(2), "conservateur", 1000, 20, reserve=10_000, expenses=1000) == []
+    assert coherence_alerts(answers(0), "conservateur", 1000, 20) == []     # 10 % acceptés, 8 % possibles
+    inf = influence(compute_profile(answers(2)))
     assert inf and all(len(x) == 3 for x in inf)
 
 
@@ -344,7 +338,7 @@ def test_coherence_alerts_and_influence():
 # Prise en main : parcours court, « Je ne sais pas », repères, démo, sauvegarde, avis
 # --------------------------------------------------------------------------- #
 def test_horizon_answer_and_short_horizon_rule():
-    assert [horizon_answer(y) for y in (1, 2, 4, 5, 10, 11)] == [0, 1, 1, 2, 2, 3]
+    assert [horizon_answer(y) for y in (1, 2, 5, 6, 10, 30)] == [0, 1, 1, 2, 2, 2]
     a = best_answers()
     a["horizon"] = 0
     r = compute_profile(a)
@@ -355,9 +349,7 @@ def test_dont_know_suggests_the_most_prudent_answers():
     qs = {k: opts for k, _, opts in QUESTIONS}
     for key, (text, idx) in DONT_KNOW.items():
         assert text and key in qs
-        if idx is not None:
-            pts = [p for _, p in qs[key]]
-            assert pts[idx] <= sorted(pts)[1]       # parmi les deux réponses les plus prudentes
+        assert idx == 0                             # réponse A : la plus prudente
 
 
 def test_references_are_compared_but_never_recommended(rets):

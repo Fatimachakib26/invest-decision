@@ -16,7 +16,7 @@ from core.investor.decision import build_sheet
 from core.investor.feedback import save_feedback
 from core.investor.markets import MARKETS
 from core.investor.planner import Planner
-from core.investor.profile import ORDER
+from core.investor.profile import LETTERS, ORDER
 
 ss = st.session_state
 inv = ss.setdefault("inv", {"step": 0, "reached": 0})
@@ -91,16 +91,11 @@ def question(i: int) -> None:
             st.rerun()
     else:
         current = answers.get(key)
-        if key == "perte":
+        if key == "compromis":
             options = S.loss_options(float(inv.get("initial", 0) or 0), c)
-        if key == "reserve":
-            current = S.RESERVE.index(inv["emergency"]) if "emergency" in inv else None
-        pick = choices(options, key, current)
+        pick = choices([f"{x} · {o}" for x, o in zip(LETTERS, options)], key, current)
         if pick is not None:
-            if key == "reserve":
-                inv["emergency"] = S.RESERVE[pick]
-            else:
-                answers[key] = pick
+            answers[key] = pick
             go(i + 1)
             st.rerun()
 
@@ -122,15 +117,19 @@ def no_market(p: S.SimplePlan) -> None:
     c = inv["currency"]
     html('<h1 class="s-h1 sm">La bourse ne convient pas à ce projet.</h1>')
     drop = float(inv.get("initial", 0) or 0) * p.worst
-    html(f'<p class="s-lead">Même le plan le plus prudent a déjà baissé de {pct(p.worst, 0)} '
-         f'({money(drop, c)} sur {money(inv.get("initial", 0), c)}). Vous acceptez {pct(p.accepted, 0)}.</p>')
+    if p.worst > p.accepted:
+        why = (f"Même le plan le plus prudent a déjà baissé de {pct(p.worst, 0)} "
+               f'({money(drop, c)} sur {money(inv.get("initial", 0), c)}). Vous acceptez {pct(p.accepted, 0)}.')
+    else:
+        why = " ".join(x.detail for x in S.blocking(p.suit))
+    html(f'<p class="s-lead">{why}</p>')
     with st.container(border=True):
         st.markdown("**À la place**\n\n- Un compte sur carnet : argent disponible, capital garanti.\n"
                     "- Un dépôt à terme : un peu plus rémunéré, argent bloqué quelques mois.\n\n"
                     "Comparez les taux auprès de votre banque.")
     a, b = st.columns(2)
     a.button("Changer mes réponses", type="primary", width="stretch", on_click=go, args=(0,))
-    b.button("Revoir la baisse acceptée", width="stretch", on_click=go, args=([k for k, *_ in S.SCREENS].index("perte"),))
+    b.button("Revoir la baisse acceptée", width="stretch", on_click=go, args=([k for k, *_ in S.SCREENS].index("compromis"),))
 
 
 def result() -> None:
@@ -158,7 +157,7 @@ def result() -> None:
     if demo:
         html('<div class="s-tag">Données fictives</div>')
     loss, unit = first * p.worst, f'an{"s" if years > 1 else ""}'
-    hero("Résultat", f"Votre plan : {S.SHORT_PROFILE[p.profile]}",
+    hero(f"Résultat · {p.inv['profil_detail']}", f"Votre profil\u00a0: {S.SHORT_PROFILE[p.investor]}",
          f'Placez <b>{money(first, c)}</b>' + (f', puis <b>{money(monthly, c)} par mois</b>' if monthly else "")
          + f', pendant <b>{years} {unit}</b>.'
          + (f' Gardez <b>{money(inv["initial"] - first, c)}</b> sur votre compte.' if p.share < 1 else ""),
@@ -166,8 +165,11 @@ def result() -> None:
           ("Vous aurez versé", money(paid, c), f"en {years} {unit}"),
           ("Si ça se passe mal", money(low, c), "1 cas sur 10 fait pire"),
           ("Pire baisse passée", "−" + pct(p.worst, 0), f'depuis {p.res["r"].index[0]:%Y}')])
-    if p.adapted:
-        html(f'<div class="s-note">{p.adapted}</div>')
+    first_step = ("À faire d'abord : gardez 3 à 6 mois de dépenses de côté. Commencez ce plan seulement ensuite."
+                  if inv["answers"]["capacite"] == 0 else "")
+    for note in [first_step, *inv.get("limites", []), p.adapted]:
+        if note:
+            html(f'<div class="s-note">{note}</div>')
 
     m = MARKETS[inv["market"]]
     w = p.res["w"].sort_values(ascending=False)
@@ -225,12 +227,17 @@ def result() -> None:
                                                  "auprès de votre banque ou de votre courtier."]))
     with st.expander("Comprendre ces chiffres"):
         st.markdown(
+            f"- **Votre profil** : {' · '.join(f'{n} réponse' + ('s' if n > 1 else '') + f' {x}' for x, n in p.inv['compte'].items())}. "
+            "Une majorité de A donne Prudent, de B Équilibré, de C Dynamique ; à égalité, le plus prudent est retenu.\n"
             f"- **Frais comptés** : environ {money(r['Frais payés (médian)'], c)} sur {years} ans, déjà déduits.\n"
             f"- **Rendement supposé** : {pct(p.res['s'].rendement_attendu)} par an avant frais annuels. "
             "C'est une hypothèse, pas une promesse.\n"
             f"- **Risque de finir avec moins que la somme versée** : "
             f"{pct(r['Probabilité de finir sous le total versé'], 0)} selon la simulation.\n"
             f"- **Cours utilisés** : {sources_text(d, demo)}, jusqu'au {d['prix'].index[-1]:%d/%m/%Y}.")
+        st.markdown("Ce profil est un repère, pas un conseil personnalisé. Pour comparer, essayez le "
+                    "[simulateur de profil de l'AMMC](https://education.ammc.ma/outils-et-jeux/simulateurs/profil-dinvestisseur/), "
+                    "l'autorité marocaine du marché des capitaux.")
         if st.button("Ouvrir l'analyse détaillée", icon=":material/tune:"):
             inv.update(step=4, reached=max(4, inv.get("reached", 0)))
             st.switch_page("views/investor/journey.py")
@@ -248,7 +255,7 @@ def result() -> None:
 
 screen = inv.get("ecran", N if S.complete(inv) else 0)
 if screen >= N and not S.complete(inv):                     # réponse manquante : retour à la première
-    done = {"montants": (inv.get("initial") or 0) > 0, "duree": bool(inv.get("horizon")), "reserve": "emergency" in inv}
+    done = {"montants": (inv.get("initial") or 0) > 0, "duree": bool(inv.get("horizon"))}
     screen = next(i for i, (k, *_) in enumerate(S.SCREENS) if not done.get(k, k in answers))
 with st.container(key="narrow_plan" if screen < N else "wide_plan"):
     if screen < N:

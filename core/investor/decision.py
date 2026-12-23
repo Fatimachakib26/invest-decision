@@ -4,6 +4,12 @@ from __future__ import annotations
 import html as h
 
 
+def _profile_detail(plan: dict) -> str:
+    """Lecture du questionnaire ; les plans enregistrés avant les questions A/B/C gardent leur score."""
+    return plan.get("profil_detail") or (f"score {plan['score']:.0f}/{plan.get('score_max', 100)}" if "score" in plan
+                                         else "questionnaire")
+
+
 def fmt_money(x: float, ccy: str) -> str:
     return f"{x:,.0f}".replace(",", " ") + f" {ccy}"
 
@@ -69,7 +75,7 @@ Invest Décision{version} · SIMULATION</small>{demo}{one_page}
 {points}<h2>Compatibilité</h2>{compat}
 <h2>1. Décision</h2><div class=box><b>{h.escape(plan['decision'])}</b><br>Stratégie : <b>{h.escape(plan['strategie'])}</b>
 — {h.escape(plan['methode'])}</div>
-<h2>2. Profil</h2><p>Profil <b>{h.escape(plan['profil'])}</b> (score {plan['score']:.0f}/{plan.get('score_max', 100)}). {h.escape(plan['profil_desc'])}</p>
+<h2>2. Profil</h2><p>Profil <b>{h.escape(plan['profil'])}</b> ({h.escape(_profile_detail(plan))}). {h.escape(plan['profil_desc'])}</p>
 <p>Marché : <b>{h.escape(plan['marche'])}</b> · devise : <b>{ccy}</b> · horizon : <b>{plan['horizon']} ans</b></p>
 <h2>3. Montants</h2><p>Investissement initial : <b>{fmt_money(plan['initial'], ccy)}</b> · versement mensuel :
 <b>{fmt_money(plan['mensuel'], ccy)}</b></p>

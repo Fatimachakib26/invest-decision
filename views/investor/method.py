@@ -39,8 +39,9 @@ st.markdown("- **Rendement espéré modéré** : moitié rendement des 5 derniè
 
 st.subheader("4. Méthodes")
 st.markdown(
-    "- **Profil** : 6 questions notées de 1 à 4 points, total de 6 à 24 : Prudent (6 à 10), Modéré (11 à 15), "
-    "Équilibré (16 à 20), Dynamique (21 à 24) ; des règles de prudence ne peuvent que rendre le profil plus prudent.\n"
+    "- **Profil** : 7 questions, réponses A, B ou C. Majorité de A : Prudent ; de B : Équilibré ; de C : Dynamique ; à "
+    "égalité, le plus prudent. Des règles de prudence ne peuvent que rendre le profil plus prudent. « Modéré » est un "
+    "plan intermédiaire, proposé si un plan Équilibré dépasse la baisse acceptée (10, 20 ou 35 % selon la réponse).\n"
     "- **Stratégies** : testées sur une dizaine de périodes passées de 2 ans, décalées de 6 mois ; chaque fois, la "
     "répartition est calculée **uniquement avec les 4 années précédentes**. Comparées à deux repères simples : "
     "part égale dans chaque placement, et placement sans risque.\n"

@@ -40,7 +40,7 @@ st.selectbox("Cas de présentation (facultatif)", ["—", *CASES], key="sim_case
 if ss.get("sim_case") in CASES:
     _c = CASES[ss["sim_case"]]
     st.info(f"**{_c['titre']}** : {_c['idee']} Profil obtenu : **{PROFILES[ss['sim_case']].nom}** "
-            f"({profile_of(ss['sim_case']).points}/24 points).", icon=":material/school:")
+            f"({profile_of(ss['sim_case']).detail}).", icon=":material/school:")
 code, ccy = MKT[st.segmented_control("Marché", list(MKT), default=default, key="sim_mkt") or default]
 m = MARKETS[code]
 k = 1 if ccy == "MAD" else 0.1
@@ -202,7 +202,7 @@ with st.expander("Les 3 cas de présentation côte à côte (Maroc · MAD)", exp
         o = _run(prm, "MA", "MAD", bool(ss.get("demo")))
         b0 = o["tableau"].iloc[0]
         rows[CASES[key]["titre"].split(" · ")[1].capitalize()] = {
-            "Profil (points)": f"{PROFILES[key].nom} ({profile_of(key).points}/24)",
+            "Profil (réponses)": f"{PROFILES[key].nom} ({profile_of(key).detail})",
             "Répartition": " · ".join(f"{CLASSES[k_]} {v:.0%}" for k_, v in c["weights"].items()).replace("%", " %"),
             "Rendement supposé / an": pct(o["mu"]), "Volatilité historique": pct(o["sigma"]),
             "Pire baisse passée": pct(-o["drawdown_hist"]), "Perte acceptée": pct(c["loss"], 0),

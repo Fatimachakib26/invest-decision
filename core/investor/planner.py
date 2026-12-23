@@ -13,7 +13,7 @@ from core.investor.capacity import assess_capacity
 from core.investor.formats import money, pct, sources_text
 from core.investor.insights import SECTORS, SINGLE_LIMIT, concentration_alerts, fee_impact
 from core.investor.markets import CLASSES, MARKETS, MODEL, SIMULATION, TO_CHECK, availability, entry_cost
-from core.investor.profile import ACCEPTED_LOSS, MAX_POINTS, PROFILES
+from core.investor.profile import PROFILES, accepted_loss
 from core.investor.projection import bootstrap_project, fx_effect, project, risk_report
 from core.investor.selection import allocate
 from core.investor.strategies import METHODS, NAMES
@@ -59,6 +59,11 @@ class Planner:
         return assess_capacity(income=self.inv.get("income"), expenses=self.inv.get("expenses"), commitments=self.inv.get("commitments"),
                                emergency=self.inv.get("reserve"), need_before=self.inv.get("need_before"),
                                initial=float(self.inv.get("initial", 0) or 0), monthly=float(self.inv.get("monthly", 0) or 0))
+
+    def emergency(self) -> str | None:
+        """Épargne de précaution : réponse du mode détaillé, sinon celle du questionnaire (« oui », « non » ou None)."""
+        said = self.inv.get("answers", {}).get("capacite")
+        return self.inv.get("emergency") or (None if said is None else "oui" if said else "non")
 
     def results(self, pr, d: dict) -> dict | None:
         """Calculs partagés par les étapes Résultats, Risques et Décision. Frais d'achat et de change
@@ -117,8 +122,8 @@ class Planner:
         zero = (float(alloc.loc[alloc["Nombre de titres"] == 0, "Poids cible"].sum()) if alloc is not None else None)
         real = (alloc["Poids réel investi"].to_dict() if alloc is not None else None)
         cap = self.capacity()
-        em = "oui" if cap.precaution_ok else "non" if cap.precaution_ok is False else self.inv.get("emergency")
-        loss = ACCEPTED_LOSS[self.inv["answers"]["perte"]] if "perte" in self.inv.get("answers", {}) else None
+        em = "oui" if cap.precaution_ok else "non" if cap.precaution_ok is False else self.emergency()
+        loss = accepted_loss(self.inv.get("answers"))
         last = res["d"]["prix"].index[-1]
         # Une partie de l'argent gardée sur un compte ne baisse pas : le risque se mesure sur l'ensemble.
         share = float(self.inv.get("part_investie", 1.0))
@@ -202,7 +207,7 @@ class Planner:
             "resume": resume, "demo": bool(self.demo),
             "date": datetime.now().strftime("%d/%m/%Y %H:%M"), "investisseur": self.user_name,
             "marche": m.nom, "marche_code": m.code, "devise": c, "profil": p.nom, "profil_cle": p.cle,
-            "score": float(self.inv.get("score", 0)), "score_max": MAX_POINTS, "profil_desc": p.description, "horizon": h,
+            "profil_detail": self.inv.get("profil_detail", ""), "profil_desc": p.description, "horizon": h,
             "initial": float(self.inv["initial"]), "mensuel": float(self.inv["monthly"]), "strategie": NAMES[s.cle],
             "strategie_cle": s.cle, "methode": METHODS[s.cle], "decision": decision, "recommandee": pr.recommandee,
             "options": list(pr.options), "simulation": sim, "compatibilite": suit.to_dict(), "version": 1,
@@ -212,8 +217,7 @@ class Planner:
             "allocation": allocation, "reliquat": float(reliquat),
             "frais_num": {**{k: float(v) for k, v in f.items()}, "entree": float(res["entry"])},
             # Rapportée à la seule partie placée (le reste, gardé sur un compte, ne baisse pas)
-            "perte_acceptee": float(ACCEPTED_LOSS[self.inv["answers"]["perte"]] if "perte" in self.inv.get("answers", {})
-                                    else p.perte_max) / float(self.inv.get("part_investie", 1.0)),
+            "perte_acceptee": float(accepted_loss(self.inv.get("answers")) or p.perte_max) / float(self.inv.get("part_investie", 1.0)),
             "source_donnees": sources_text(res["d"], self.demo),
             "inflation": m.inflation, "date_prix": f"{res['d']['prix'].index[-1]:%Y-%m-%d}",
             "frais": [f"Frais d'achat : {pct(f['achat'], 2)} de chaque versement",
