@@ -4,25 +4,13 @@ formats français, données en cache.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 import streamlit as st
 
 from components.theme import html
-
-# --------------------------------------------------------------------------- #
-# Formats (français : espace pour les milliers, virgule décimale)
-# --------------------------------------------------------------------------- #
-def money(x: float, ccy: str, d: int = 0) -> str:
-    s = f"{x:,.{d}f}".replace(",", " ").replace(".", ",")
-    return f"{s.replace('-', '−')}\u00a0{ccy}"
-
-
-def pct(x: float, d: int = 1, signed: bool = False) -> str:
-    s = f"{x * 100:{'+' if signed else ''}.{d}f}".replace(".", ",").replace("-", "−")
-    return f"{s} %"
-
+from core.investor.formats import money, pct, sources_text  # noqa: F401  (réexportés pour les pages)
 
 # --------------------------------------------------------------------------- #
 # Assistant et aides
@@ -101,7 +89,7 @@ def disclaimer() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# Données (Yahoo Finance, en cache)
+# Données (core/market_gateway, en cache)
 # --------------------------------------------------------------------------- #
 START = date(2015, 1, 1)
 
@@ -120,14 +108,15 @@ def market_prices(market_code: str, currency: str, nonce: int = 0) -> dict:
     m = MARKETS[market_code]
     fx_map = fx_needed(m, currency)
     fxt = fx_tickers(fx_map)
-    md = load_prices(m.tickers + fxt, START, date.today())
+    # nonce > 0 : l'utilisateur a demandé une actualisation, la copie récente n'est pas réutilisée
+    md = load_prices(m.tickers + fxt, START, date.today(), fresh_for=None if nonce else timedelta(hours=12))
     raw = md.prices.copy()
     raw.index = pd.to_datetime(raw.index)
     rates = {}
     for ccy, legs in fx_map.items():
         if any(tk not in raw or raw[tk].dropna().empty for tk, _ in legs):
             raise RuntimeError(f"Cours de change indisponible : conversion {ccy} → {currency} impossible.")
-        rates[ccy] = fx_rate(legs, raw)
+        rates[ccy] = fx_rate(legs, raw, frozenset(t for t in fxt if md.providers.get(t) == "Frankfurter"))
     # Actif retenu : au moins 8 ans d'historique et aucune variation quotidienne absurde (> 40 %)
     assets, excluded = [], []
     for t in m.tickers:
@@ -142,6 +131,7 @@ def market_prices(market_code: str, currency: str, nonce: int = 0) -> dict:
             natifs.insert(0, a.ticker, conv[a.ticker])
     return {"prix": conv, "natifs": natifs.loc[conv.index], "taux": rates, "devise": currency,
             "sources": {t: md.source.get(t) for t in m.tickers + fxt}, "exclus": excluded,
+            "fournisseurs": {t: md.providers[t] for t in m.tickers + fxt if t in md.providers},
             "messages": list(md.messages)}
 
 
@@ -240,7 +230,7 @@ def load_market(market_code: str, currency: str) -> dict | None:
     if st.session_state.get("demo"):
         return demo_market(market_code, currency)
     try:
-        with st.spinner("Chargement des cours Yahoo Finance…"):
+        with st.spinner("Chargement des cours…"):
             return market_prices(market_code, currency, st.session_state.get("inv_nonce", 0))
     except Exception as exc:
         st.error(f"Les cours n'ont pas pu être chargés ({exc}). Vérifiez votre connexion puis réessayez, "

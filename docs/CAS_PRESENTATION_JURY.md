@@ -1,12 +1,11 @@
 # Trois cas de simulation pour le jury : Prudent, Modéré, Dynamique
 
-Dans l'application : menu **Simulation → Simulateur**, liste **« 🎓 Cas de présentation »**.
+Dans l'application : **Plus d'outils → Simulateur**, liste **« 🎓 Cas de présentation »**.
 Choisissez Cas 1, 2 ou 3 : le formulaire se remplit tout seul. Le tableau **« Les 3 cas côte à côte »**,
 en bas de la page, compare les trois.
 
-Présentez de préférence avec les **vrais cours** : sur l'accueil, cliquez sur « Créer mon profil », puis
-« Continuer sans compte » et « Commencer en invité ». En mode démo, les cours sont fictifs et les chiffres
-sont différents.
+Présentez de préférence avec les **vrais cours** : sur l'accueil, cliquez sur « Commencer » (sans compte), puis
+ouvrez « Plus d'outils ». Si « Utiliser des données fictives » est activé (Mon compte), les chiffres sont différents.
 
 ## 1. Ce qui est identique pour les trois (la comparaison est donc juste)
 
@@ -51,20 +50,21 @@ Barème : 6 à 10 points → Prudent ; 11 à 15 → Modéré ; 16 à 20 → Équ
 ## 4. Résultats
 
 Calcul du 23/12/2026, vrais cours de janvier 2015 à décembre 2026, méthode « loi normale ».
+Change : cours officiels de Bank Al-Maghrib et de la BCE.
 
 | | Prudent | Modéré | Dynamique |
 |---|---|---|---|
 | Rendement supposé par an | 2,8 % | 4,2 % | 6,3 % |
-| Volatilité historique | 4,3 % | 8,6 % | 16,7 % |
-| Pire baisse passée | 7,3 % | 9,0 % | 28,5 % |
+| Volatilité historique | 3,7 % | 7,3 % | 15,8 % |
+| Pire baisse passée | 7,0 % | 8,6 % | 25,8 % |
 | Perte acceptée | 5 % | 15 % | 30 % |
-| Pessimiste (1 cas sur 10) | 174 794 MAD | 167 991 MAD | 147 092 MAD |
-| **Médian** | **195 824 MAD** | **210 646 MAD** | **227 225 MAD** |
-| Optimiste (1 cas sur 10) | 221 430 MAD | 269 986 MAD | 376 577 MAD |
-| Écart optimiste − pessimiste | 46 636 MAD | 101 995 MAD | 229 485 MAD |
-| Frais estimés sur 10 ans | 5 806 MAD | 6 045 MAD | 6 328 MAD |
-| Chance d'atteindre 220 000 MAD | 11 % | 42 % | 54 % |
-| Risque de finir sous les 170 000 MAD versés | 5 % | 11 % | 21 % |
+| Pessimiste (1 cas sur 10) | 177 879 MAD | 174 580 MAD | 151 885 MAD |
+| **Médian** | **196 184 MAD** | **212 071 MAD** | **229 563 MAD** |
+| Optimiste (1 cas sur 10) | 218 034 MAD | 262 164 MAD | 369 560 MAD |
+| Écart optimiste − pessimiste | 40 155 MAD | 87 584 MAD | 217 675 MAD |
+| Frais estimés sur 10 ans | 5 812 MAD | 6 065 MAD | 6 358 MAD |
+| Chance d'atteindre 220 000 MAD | 8 % | 42 % | 55 % |
+| Risque de finir sous les 170 000 MAD versés | 3 % | 7 % | 19 % |
 
 Les cours changent chaque jour : le jour de la présentation, les chiffres peuvent différer légèrement.
 Les conclusions restent les mêmes.
@@ -76,16 +76,16 @@ Les conclusions restent les mêmes.
 2. **Le questionnaire décide du profil, pas l'utilisateur.** 10, 14 et 23 points donnent Prudent, Modéré et
    Dynamique. Le profil fixe des limites par classe : par exemple, au moins 70 % d'actions pour Dynamique et
    au plus 15 % pour Prudent.
-3. **Plus de risque donne une médiane plus haute.** On passe de 195 824 à 227 225 MAD, soit +31 401 MAD,
+3. **Plus de risque donne une médiane plus haute.** On passe de 196 184 à 229 563 MAD, soit +33 379 MAD,
    parce que les actions ont un rendement de long terme supposé plus élevé : 7 %, contre 3,5 % pour les
    obligations et 2,25 % pour le monétaire.
 4. **Mais l'incertitude grandit beaucoup.** L'écart entre le cas pessimiste et le cas optimiste passe de
-   environ 47 000 à environ 229 000 MAD. Dans le cas pessimiste, le dynamique finit **plus bas** que le prudent
-   (147 092 contre 174 794 MAD), et **sous** ce qu'il a versé. C'est le prix du rendement espéré.
-5. **Il n'y a pas de « meilleur » profil.** Le dynamique a plus de chances d'atteindre l'objectif (54 %, contre
-   11 %), mais aussi deux fois plus de risque de finir sous le versé (21 %, contre 11 % pour le modéré). Le bon
+   environ 40 000 à environ 218 000 MAD. Dans le cas pessimiste, le dynamique finit **plus bas** que le prudent
+   (151 885 contre 177 879 MAD), et **sous** ce qu'il a versé. C'est le prix du rendement espéré.
+5. **Il n'y a pas de « meilleur » profil.** Le dynamique a plus de chances d'atteindre l'objectif (55 %, contre
+   8 %), mais aussi bien plus de risque de finir sous le versé (19 %, contre 7 % pour le modéré). Le bon
    choix est celui que la personne peut supporter sans vendre pendant une baisse.
-6. **L'application est honnête sur les limites.** Pour le cas prudent, la pire baisse passée (7,3 %) dépasse
+6. **L'application est honnête sur les limites.** Pour le cas prudent, la pire baisse passée (7,0 %) dépasse
    la perte acceptée (5 %). L'application l'affiche en alerte : même un portefeuille prudent n'est pas sans
    risque. La seule protection totale est l'argent non investi, sur un compte ou un dépôt.
 
@@ -94,8 +94,8 @@ Les conclusions restent les mêmes.
 - **D'où viennent les rendements ?** Ce sont des hypothèses prudentes de long terme par classe, fixes et
   documentées dans « Méthode et calculs ». Elles ne sont pas tirées des 10 dernières années, pour ne pas
   supposer que le passé récent se répète.
-- **Et la volatilité ?** Elle est calculée sur les vrais cours quotidiens depuis 2015 (Yahoo Finance),
-  convertis en MAD.
+- **Et la volatilité ?** Elle est calculée sur les vrais cours quotidiens depuis 2015, convertis en MAD
+  avec les cours officiels de Bank Al-Maghrib.
 - **Comment sont faites les simulations ?** Le modèle tire au hasard 2 000 trajectoires possibles sur 10 ans (Monte-Carlo). Les cas
   pessimiste, médian et optimiste correspondent aux 10 %, 50 % et 90 % des résultats.
 - **Deux méthodes ?** L'application compare la loi normale au rééchantillonnage des vraies données

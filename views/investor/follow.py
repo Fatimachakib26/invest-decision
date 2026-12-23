@@ -14,27 +14,29 @@ from core.investor.accounts import Accounts
 from core.investor.decision import build_sheet
 from core.investor.market_view import drawdown, portfolio_value
 from core.investor.markets import MARKETS
-from core.investor.notify import plan_alerts, send_email, smtp_config
+from core.investor.notify import plan_alerts
 from core.investor.plan_update import projection_for, recompute
 from core.investor.selection import drift
 
-page_header("Mes plans", "Plans enregistrés (simulations) : versements, écarts, alertes.", "Mon portefeuille")
+page_header("Mes plans", "Changer un versement ou une durée, voir l'évolution, supprimer un plan.")
 user = st.session_state.get("user")
 if not user:
-    st.info("Le suivi est réservé aux comptes : en mode invité, rien n'est enregistré. Déconnectez-vous puis "
-              "créez un compte gratuit.")
+    st.info("Créez un compte pour enregistrer et suivre un plan.")
+    st.page_link("views/investor/account.py", label="Créer un compte", icon=":material/person:")
     st.stop()
 accounts = Accounts()
 plans = accounts.plans(user)
 if not plans:
-    st.info("Aucun plan enregistré. Terminez « Ma stratégie » puis cliquez sur « Enregistrer mon plan ».")
-    st.page_link("views/investor/journey.py", label="Aller à mon parcours", icon="🧭")
+    st.info("Vous n'avez pas encore de plan.")
+    st.page_link("views/investor/plan.py", label="Faire mon plan", icon=":material/flag:")
     st.stop()
 
-idx = st.selectbox("Plan", range(len(plans)), index=len(plans) - 1,
-                   format_func=lambda i: f"{plans[i]['enregistre_le'][:10]} · {plans[i]['strategie']} · "
+wanted = next((i for i, p in enumerate(plans) if p["id"] == st.session_state.get("follow_id")), len(plans) - 1)
+idx = st.selectbox("Plan", range(len(plans)), index=wanted,
+                   format_func=lambda i: f"{plans[i]['enregistre_le'][8:10]}/{plans[i]['enregistre_le'][5:7]}/{plans[i]['enregistre_le'][:4]} · {plans[i]['strategie']} · "
                                          f"{money(plans[i]['initial'], plans[i]['devise'])}")
 plan = plans[idx]
+st.session_state["follow_id"] = plan["id"]
 c = plan["devise"]
 if plan.get("versions"):
     st.caption(f"Version {plan.get('version', len(plan['versions']) + 1)} du plan · "
@@ -60,7 +62,7 @@ c2.metric(f"Valeur médiane dans {new_h} ans", money(r_new["Médian"], c),
 c2.caption(f"Scénarios : défavorable {money(r_new['Pessimiste (10 %)'], c)} · favorable "
            f"{money(r_new['Optimiste (90 %)'], c)}, pour {money(r_new['Total versé'], c)} versés. Ce ne sont pas des promesses.")
 if (new_monthly != plan["mensuel"] or new_h != plan["horizon"]) and c1.button("Enregistrer la modification", type="primary"):
-    accounts.replace_plan(user, idx, recompute(plan, float(new_monthly), int(new_h)))
+    accounts.replace_plan(user, plan["id"], recompute(plan, float(new_monthly), int(new_h)))
     st.success("Plan recalculé (projections, synthèse et fiche). L'ancienne version est conservée.")
     st.rerun()
 
@@ -127,40 +129,15 @@ else:
                     "ou acheter et vendre les montants ci-dessous.")
         st.dataframe(trades, hide_index=True, width="stretch")
 
-# 3. Alertes par e-mail
-st.subheader("3. Me prévenir par e-mail")
-cfg = smtp_config()
-settings = accounts.alert_settings(user)
+# 3. Alertes
+st.subheader("3. Alertes")
 mk = MARKETS[plan["marche_code"]]
-now_alerts = plan_alerts(plan, prices, {t: mk.asset(t).nom for t in plan["poids"] if t in mk.tickers})
+now_alerts = plan_alerts(plan, prices, {t: mk.asset(t).nom for t in plan["poids"] if t in {a.ticker for a in mk.assets}})
 if now_alerts:
-    st.warning("**Alertes actives sur ce plan :**\n\n" + "\n\n".join(f"- **{a['titre']}** — {a['texte']}"
-                                                                     for a in now_alerts), icon="🔔")
+    st.warning("\n\n".join(f"**{a['titre']}** : {a['texte']}" for a in now_alerts), icon="🔔")
 else:
-    st.success("Aucune alerte active sur ce plan en ce moment.", icon="🔔")
-with st.form("alertes"):
-    email = st.text_input("Adresse e-mail", value=settings.get("email", ""), placeholder="vous@exemple.com")
-    on = st.toggle("M'envoyer un e-mail dès qu'une nouvelle alerte apparaît", value=settings.get("actif", False))
-    if st.form_submit_button("Enregistrer", type="primary"):
-        errs = accounts.set_alerts(user, email, on)
-        for e in errs:
-            st.error(e)
-        if not errs:
-            st.success("Réglage enregistré." + (" Vous recevrez un e-mail à chaque nouvelle alerte (rééquilibrage, "
-                                                "perte au-delà de votre limite, concentration)." if on else ""))
-st.caption("Alertes surveillées : écart de plus de 5 points à la répartition choisie, perte au-delà de la limite "
-           "que vous avez acceptée, action de plus de 10 % ou secteur de plus de 20 %. Chaque alerte n'est envoyée "
-           "qu'une fois tant qu'elle reste active.")
-if cfg is None:
-    st.info("L'envoi d'e-mails n'est pas encore configuré sur cet ordinateur (serveur SMTP). Les réglages sont "
-            "enregistrés et serviront dès que ce sera fait — voir le README, section « Alertes par e-mail ».",
-            icon="✉️")
-elif settings.get("email") and st.button("Envoyer un e-mail de test"):
-    try:
-        send_email(settings["email"], "[Invest Décision] E-mail de test", "Les alertes par e-mail fonctionnent.\n")
-        st.success(f"E-mail de test envoyé à {settings['email']}.")
-    except Exception as exc:
-        st.error(f"Envoi impossible : {exc}")
+    st.success("Aucune alerte sur ce plan.", icon="🔔")
+st.page_link("views/investor/account.py", label="Me prévenir par e-mail", icon=":material/notifications:")
 
 st.subheader("4. Ma fiche")
 b1, b2 = st.columns(2)
@@ -169,6 +146,6 @@ b1.download_button("📄 Télécharger la fiche de décision", build_sheet(plan)
 with b2.popover("🗑️ Supprimer ce plan", width="stretch"):
     st.write("La suppression est définitive.")
     if st.button("Confirmer la suppression", type="primary"):
-        accounts.delete_plan(user, idx)
+        accounts.delete_plan(user, plan["id"])
         st.rerun()
 disclaimer()

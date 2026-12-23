@@ -12,7 +12,7 @@ from core.investor import opportunity as O
 from core.investor.profile import PROFILES
 
 page_header("Synthèse de l'opportunité", "Score global, niveau de risque et compatibilité avec votre profil, "
-            "avec une méthode transparente. Aide à la réflexion, jamais un ordre d'achat.", "3 · Ma synthèse")
+            "avec une méthode transparente. Aide à la réflexion, jamais un ordre d'achat.")
 ctx = context("dh")
 if ctx is None:
     st.stop()
@@ -83,7 +83,7 @@ with c3:
     st.markdown("#### 🔎 Points à vérifier")
     st.markdown("\n".join(f"- {t}" for t in o.a_verifier))
 st.caption("La compatibilité porte sur ce placement **seul**. Dans un portefeuille diversifié, une petite part d'un "
-           "placement plus risqué peut rester cohérente avec votre profil : voir « Mon parcours ».")
+           "placement plus risqué peut rester cohérente avec votre profil : voir « Mon plan ».")
 next_actions(pick, order, "synthese")
 
 with st.expander("📊 Détail du score global (sous-notes et barèmes)"):
@@ -104,7 +104,7 @@ with st.expander("🧭 Détail de la compatibilité"):
                "profil (et à la perte que vous avez dit accepter) ; horizon comparé à la durée conseillée pour la classe.")
 with st.expander("📐 Méthodologie de l'évaluation"):
     st.markdown(O.EVAL_RULES)
-    st.markdown("Données : cours de clôture (Yahoo Finance ou import vérifié), "
+    st.markdown("Données : cours de clôture (source en ligne ou import vérifié), "
                 f"{o.mesures.get('annees', 0):.1f} ans d'historique. Le passé ne garantit pas l'avenir.")
 
 st.markdown("#### Toutes les opportunités du marché")
@@ -117,6 +117,6 @@ st.dataframe(tab, hide_index=True, width="stretch",
                             **term_columns("Volatilité", "Pire baisse", "Mois positifs")})
 terms_caption("Volatilité", "Pire baisse", "Mois positifs")
 if not ctx["known_profile"]:
-    st.info("Profil choisi à la main : faites le questionnaire (« Mon profil investisseur ») pour une compatibilité "
+    st.info("Profil choisi à la main : faites le questionnaire (« Mon plan ») pour une compatibilité "
             "personnalisée (horizon et perte acceptée).", icon="🧭")
 disclaimer()

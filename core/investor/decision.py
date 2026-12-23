@@ -85,4 +85,4 @@ auprès de votre intermédiaire.</small></p><p>Liquidités non investies : {fmt_
 <h2>9. Plan de suivi</h2><ul>{lst(plan['suivi'])}</ul>
 <p class=warn>Outil pédagogique d'aide à la décision (projet EMSI). Ce document n'est pas un conseil en investissement
 agréé et aucun ordre n'a été passé. Les performances passées ne préjugent pas des performances futures.
-Données : Yahoo Finance.</p></body></html>"""
+Données : {h.escape(str(plan.get("source_donnees", "cours de clôture quotidiens")))}.</p></body></html>"""

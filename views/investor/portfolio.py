@@ -5,14 +5,13 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from components.investor_ui import disclaimer, load_market, money, page_header, pct
+from components.investor_ui import disclaimer, load_market, money, page_header, pct, sources_text
 from core.investor import transactions as T
 from core.investor.accounts import Accounts
 from core.investor.markets import MARKETS
+from core.investor.simple_plan import SIMPLE_NAMES
 
-page_header("Portefeuille réel", "Vos opérations réelles : positions, liquidités, performances.", "Mon portefeuille")
-st.caption("Ces chiffres viennent uniquement des opérations que vous saisissez. Ils ne sont jamais mélangés avec "
-           "la simulation de votre plan.")
+page_header("Mes achats réels", "Notez ce que vous avez vraiment acheté pour suivre votre argent.")
 user = st.session_state.get("user")
 acc = Accounts()
 inv = st.session_state.get("inv", {})
@@ -26,16 +25,23 @@ def load_tx() -> list[dict]:
     return acc.transactions(user) if user else st.session_state.setdefault("guest_tx", [])
 
 
-def save_tx(txs: list[dict]) -> None:
+def add_tx(txs: list[dict]) -> None:
+    txs = [dict(t, devise_portefeuille=base) for t in txs]
     if user:
-        acc.set_transactions(user, txs)
+        acc.add_transactions(user, txs)
     else:
-        st.session_state["guest_tx"] = txs
+        st.session_state["guest_tx"] = load_tx() + txs
+
+
+def drop_tx(tx_id: str) -> None:
+    if user:
+        acc.delete_transaction(user, tx_id)
+    else:
+        st.session_state["guest_tx"] = [t for t in load_tx() if t.get("id") != tx_id]
 
 
 if not user:
-    st.info("Mode invité : le journal n'est conservé que pendant cette session. Créez un compte pour l'enregistrer.",
-            icon="💾")
+    st.info("Sans compte, vos achats sont oubliés quand vous fermez la page.", icon="💾")
 txs = [t for t in load_tx() if t.get("devise_portefeuille", base) == base]
 d = load_market(code, base)
 m = MARKETS[code]
@@ -47,27 +53,44 @@ last = last[~last.index.duplicated(keep="last")]
 ledger = T.build(txs, base)
 val = T.valuation(ledger, last)
 
-tab_sum, tab_add, tab_imp, tab_log, tab_reb = st.tabs(["Synthèse", "Ajouter une opération", "Importer",
-                                                       "Journal", "Rééquilibrage"])
+names_of = {a.ticker: SIMPLE_NAMES.get(a.ticker, a.nom) for a in m.assets}
+tab_sum, tab_buy, tab_log, tab_reb, tab_add, tab_imp = st.tabs(["Synthèse", "Noter un achat", "Journal", "Rééquilibrage",
+                                                                "Autre opération", "Importer un fichier"])
+with tab_buy:
+    listed = [t for t in names_of if t in prices.columns]
+    if not listed:
+        st.info("Les cours sont indisponibles : utilisez « Autre opération ».")
+    else:
+        t_buy = st.selectbox("Qu'avez-vous acheté ?", listed, format_func=lambda t: f"{names_of[t]} ({t})")
+        with st.form("buy", border=False):
+            b1, b2, b3 = st.columns(3)
+            d_buy = b1.date_input("Quand ?", format="DD/MM/YYYY", max_value="today")
+            q_buy = b2.number_input("Combien de parts ?", min_value=0.0, value=1.0, step=1.0, format="%g")
+            p_buy = b3.number_input(f"Prix d'une part, frais compris ({base})", min_value=0.0,
+                                    value=float(round(last[t_buy], 2)), format="%.2f", key=f"px_{t_buy}")
+            if st.form_submit_button("Enregistrer cet achat", type="primary"):
+                # L'argent vient du compte bancaire : un versement du même montant accompagne l'achat
+                pair = [{"date": d_buy, "type": "versement", "montant": q_buy * p_buy, "devise": base},
+                        {"date": d_buy, "type": "achat", "ticker": t_buy, "quantite": q_buy, "prix": p_buy, "devise": base}]
+                errs = [e for x in pair for e in T.validate(x, base)]
+                if errs:
+                    st.error("Indiquez un nombre de parts et un prix supérieurs à zéro.")
+                else:
+                    add_tx([T.normalize(x, base) for x in pair])
+                    st.session_state["flash_pf"] = "Achat enregistré."
+                    st.rerun()
+if st.session_state.get("flash_pf"):
+    st.toast(st.session_state.pop("flash_pf"), icon="✅")
 with tab_sum:
     if not txs:
-        st.info("Aucune opération. Commencez par un versement, puis vos achats (onglet « Ajouter une opération »), "
-                "ou importez un fichier.")
+        st.info("Aucun achat noté pour le moment : ouvrez l'onglet « Noter un achat ».")
     else:
         for a in ledger.alertes:
             st.warning(a, icon="⚠️")
-        c = st.columns(4)
-        c[0].metric("Valeur actuelle", money(val["valeur"], base) if val["valeur"] is not None else "incomplète")
-        c[1].metric("Liquidités", money(ledger.liquidites, base))
-        c[2].metric("Apports nets (versements − retraits)", money(ledger.apports, base))
-        c[3].metric("Gain ou perte net d'apports",
-                    money(val["valeur"] - ledger.apports, base) if val["valeur"] is not None else "—")
-        c = st.columns(4)
-        c[0].metric("Plus-values latentes" + (" (titres cotés seulement)" if val["manquants"] else ""),
-                    money(val["latent"], base))
-        c[1].metric("Plus-values réalisées", money(ledger.realise, base))
-        c[2].metric("Dividendes reçus", money(ledger.dividendes, base))
-        c[3].metric("Frais payés", money(ledger.frais, base))
+        c = st.columns(3)
+        c[0].metric("Valeur aujourd'hui", money(val["valeur"], base) if val["valeur"] is not None else "incomplète")
+        c[1].metric("Argent versé", money(ledger.apports, base))
+        c[2].metric("Gain ou perte", money(val["valeur"] - ledger.apports, base) if val["valeur"] is not None else "—")
         if val["manquants"]:
             st.warning(f"Pas de cours pour : {', '.join(val['manquants'])}. La valeur totale n'est pas calculée "
                        "(aucune estimation inventée). Saisissez un prix manuel ci-dessous.", icon="🕳️")
@@ -82,19 +105,11 @@ with tab_sum:
         tw = T.twr(series, ledger.flux_externes) if series is not None else None
         xr = (T.xirr(T.investor_flows(ledger, val["valeur"], prices.index[-1]))
               if val["valeur"] is not None and len(prices) else None)
-        p1, p2 = st.columns(2)
-        p1.metric("Performance pondérée par le temps (TWR)", pct(tw, 2, True) if tw is not None else "non calculable",
-                  help="Neutralise l'effet des versements et retraits : mesure la qualité des placements.")
-        p2.metric("Rendement annualisé de votre argent (XIRR)", pct(xr, 2, True) if xr is not None else "non calculable",
-                  help="Tient compte du moment de chaque versement et retrait.")
-        if tw is None or xr is None:
-            st.caption("Performance non calculable : cours manquants sur la période, durée trop courte ou flux "
-                       "insuffisants.")
-        if series is not None:
+        if series is not None and series.notna().sum() > 1:
             st.line_chart(series, height=260)
         pos = val["positions"]
         if not pos.empty:
-            names = {a.ticker: a.nom for a in m.assets}
+            names = names_of
             st.dataframe(pd.DataFrame({
                 "Placement": [f"{names.get(t, t)} ({t})" for t in pos.index],
                 "Quantité": pos["quantite"].map(lambda q: f"{q:g}").values,
@@ -104,8 +119,20 @@ with tab_sum:
                 "Latent": [money(v, base) if pd.notna(v) else "—" for v in pos["latent"]],
                 "Poids": [pct(v) if pd.notna(v) else "—" for v in pos["poids"]]}), hide_index=True, width="stretch")
             if len(prices):
-                st.caption(f"Cours de clôture du {prices.index[-1]:%d/%m/%Y} (Yahoo Finance, données quotidiennes, pas du "
-                           "temps réel)" + (" — données fictives (mode démo)." if st.session_state.get("demo") else "."))
+                st.caption(f"Cours de clôture du {prices.index[-1]:%d/%m/%Y} ({sources_text(d, st.session_state.get('demo'))}, "
+                           "données quotidiennes, pas du temps réel).")
+
+        with st.expander("Plus de chiffres"):
+            c = st.columns(3)
+            c[0].metric("Argent non placé", money(ledger.liquidites, base))
+            c[1].metric("Gains déjà encaissés", money(ledger.realise + ledger.dividendes, base),
+                        help="Ventes gagnantes et dividendes reçus.")
+            c[2].metric("Frais payés", money(ledger.frais, base))
+            p1, p2 = st.columns(2)
+            p1.metric("Performance des placements (TWR)", pct(tw, 2, True) if tw is not None else "trop tôt",
+                      help="Neutralise l'effet des versements et retraits : mesure la qualité des placements.")
+            p2.metric("Rendement annuel de votre argent (XIRR)", pct(xr, 2, True) if xr is not None else "trop tôt",
+                      help="Tient compte du moment de chaque versement et retrait.")
 
 with tab_add:
     with st.form("add_tx", clear_on_submit=True):
@@ -131,7 +158,7 @@ with tab_add:
                 for e in errs:
                     st.error(e)
             else:
-                save_tx(load_tx() + [dict(T.normalize(tx, base), devise_portefeuille=base)])
+                add_tx([T.normalize(tx, base)])
                 st.success("Opération enregistrée.")
                 st.rerun()
 
@@ -155,7 +182,7 @@ with tab_imp:
             st.success(f"{len(good)} opération(s) valide(s)" + (f", {len(errs)} rejetée(s)." if errs else "."))
             st.dataframe(pd.DataFrame(good)[T.COLUMNS], hide_index=True, width="stretch")
             if st.button("Ajouter ces opérations au journal", type="primary"):
-                save_tx(load_tx() + [dict(g, devise_portefeuille=base) for g in good])
+                add_tx(good)
                 st.success("Import terminé.")
                 st.rerun()
 
@@ -171,7 +198,7 @@ with tab_log:
                             format_func=lambda i: next(f"{t['date']} · {T.TYPES[t['type']]} · {t.get('ticker') or ''} "
                                                        f"{t.get('quantite') or t.get('montant')}" for t in txs if t["id"] == i))
         if st.button("Supprimer"):
-            save_tx([t for t in load_tx() if t.get("id") != pick])
+            drop_tx(pick)
             st.rerun()
     else:
         st.info("Journal vide.")

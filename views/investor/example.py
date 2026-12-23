@@ -8,6 +8,6 @@ page_header("Démonstration guidée", "Un investisseur fictif, en six étapes et
 render_example("page")
 if example_done("page"):
     st.success("C'est tout ! À vous maintenant.", icon="🎉")
-    if st.button("Créer mon profil →", type="primary"):
-        st.switch_page("views/investor/journey.py")
+    if st.button("Faire mon plan →", type="primary"):
+        st.switch_page("views/investor/plan.py")
 disclaimer()

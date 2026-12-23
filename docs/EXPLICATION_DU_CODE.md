@@ -33,7 +33,8 @@ QuantInvest_Pro/
 ├── app.py                    Point d'entrée Streamlit : connexion, navigation
 ├── config.py                 Couleurs, crises historiques (CRISES), version
 ├── core/                     CALCULS (aucun appel à Streamlit, testables seuls)
-│   ├── data_loader.py        Téléchargement Yahoo Finance + cache disque
+│   ├── market_gateway.py     Sources de cours : Tiingo, Twelve Data, Frankfurter, Yahoo
+│   ├── data_loader.py        Chargement, copies de secours, devises
 │   ├── portfolio.py          Rendement achat-conservation, baisse maximale
 │   └── investor/
 │       ├── markets.py        Marchés Maroc / International, actifs, frais
@@ -45,19 +46,22 @@ QuantInvest_Pro/
 │       ├── projection.py     Monte-Carlo, scénarios, risques
 │       ├── insights.py       Phrases « À retenir », concentration, frais
 │       ├── market_view.py    Indicateurs de marché (tableau de bord)
-│       ├── accounts.py       Comptes, plans, brouillons, abonnements
+│       ├── planner.py        Résultats, compatibilité et plan (parcours simple et détaillé)
+│       ├── simple_plan.py    Parcours simple : questions et adaptation au risque accepté
+│       ├── accounts.py       Accès des pages au backend
 │       ├── notify.py         Alertes et envoi d'e-mails (SMTP)
 │       └── decision.py       Fiche de décision HTML
+├── backend/                  BASE DE DONNÉES : comptes, sessions, plans, achats, alertes
 ├── components/               BRIQUES D'INTERFACE (cartes, graphiques, barre latérale)
 ├── views/investor/           PAGES (parcours, suivi, tableau de bord, marchés…)
 ├── scripts/alert_watcher.py  Surveillance des plans, chaque minute
-└── tests/                    157 tests automatiques (pytest)
+└── tests/                    tests automatiques (pytest)
 ```
 
 **Flux principal :**
 
 ```
-Yahoo Finance ──► load_prices ──► market_prices (conversion en MAD/USD/EUR)
+market_gateway ──► load_prices ──► market_prices (conversion en MAD/USD/EUR)
                                         │
 Questionnaire ──► compute_profile ──────┤
                                         ▼
@@ -104,7 +108,7 @@ Pour un compte connecté, ce dictionnaire est sauvegardé automatiquement comme 
 
 **`load_prices(tickers, start, end)`** applique pour chaque code une chaîne de repli :
 
-1. téléchargement groupé (une seule requête Yahoo Finance) ;
+1. téléchargement groupé (une requête par source) ;
 2. nouvelle tentative pour les codes en échec. Si tout le lot a échoué, il s'agit probablement d'une coupure réseau : une seule tentative groupée est faite, sans attendre un délai par code ;
 3. **cache disque** (Parquet) : dernières données valides connues, avec leur date ;
 4. sinon, l'échec est **déclaré** (`MISSING`). Aucune donnée n'est inventée.
@@ -415,8 +419,9 @@ Ces fonctions traduisent les chiffres en **phrases et en alertes compréhensible
 
 ### 10.1 Comptes — `core/investor/accounts.py`
 
-- Mots de passe hachés avec **PBKDF2-HMAC-SHA256**, 200 000 itérations et un sel aléatoire de 16 octets. Aucun mot de passe n'est stocké en clair ; `hmac.compare_digest` est utilisé à la vérification.
-- Stockage dans `data/users/users.json`, exclu de Git. L'écriture est **atomique** : un fichier `.tmp` est écrit, puis `replace`.
+- Mots de passe hachés avec **PBKDF2-HMAC-SHA256**, 600 000 itérations (les anciens mots de passe sont renforcés à la connexion) et un sel aléatoire de 16 octets. Aucun mot de passe n'est stocké en clair ; `hmac.compare_digest` est utilisé à la vérification.
+- Stockage par `backend/` : PostgreSQL si `DATABASE_URL` est défini, sinon SQLite (`data/users/accounts.db`, exclu de Git). Chaque écriture est une **transaction** qui ne touche que les lignes concernées.
+- Sessions de 14 jours : seule l'empreinte du jeton est en base. Cinq échecs en 15 minutes bloquent la connexion.
 - Plans : `save_plan`, `update_plan`, `delete_plan`.
 - Brouillon du parcours : `save_draft`, `draft`, `clear_draft`.
 - Alertes : `set_alerts(username, email, enabled)` (e-mail validé par `EMAIL_RE`) et `alert_subscribers()`.
@@ -427,7 +432,7 @@ Pour chaque plan enregistré, la page :
 - recalcule la valeur actuelle avec `portfolio_value` (achat à la date du plan, sans rééquilibrage) ;
 - affiche l'écart aux poids choisis (`drift`) et ce qu'il faut acheter ou vendre ;
 - montre la contribution de chaque placement au gain ou à la perte ;
-- permet d'activer les alertes e-mail.
+- montre les alertes en cours (l'e-mail se règle dans « Mon compte »).
 
 ---
 

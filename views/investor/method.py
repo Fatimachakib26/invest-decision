@@ -12,9 +12,9 @@ st.markdown("Tout ce que l'application utilise est listé ici. **Les projections
 
 st.subheader("1. Sources des données")
 st.dataframe(pd.DataFrame([
-    {"Donnée": "Cours des fonds et des actions", "Source": "Yahoo Finance (cours ajustés des dividendes)",
+    {"Donnée": "Cours des fonds et des actions", "Source": "Tiingo, sinon Twelve Data, sinon Yahoo Finance (cours ajustés des dividendes)",
      "Mise à jour": "À chaque visite (copie locale si Internet est coupé, signalée à l'écran)"},
-    {"Donnée": "Cours de change USD/MAD, EUR/MAD", "Source": "Yahoo Finance (USD/MAD via EUR/MAD ÷ EUR/USD)",
+    {"Donnée": "Cours de change USD/MAD, EUR/MAD", "Source": "Frankfurter (banques centrales), sinon Yahoo Finance ; USD/MAD = EUR/MAD ÷ EUR/USD",
      "Mise à jour": "À chaque visite"},
     {"Donnée": "PER des actions", "Source": "Yahoo Finance", "Mise à jour": "Toutes les 6 heures ; signalé s'il manque"},
     {"Donnée": "Taux sans risque Maroc", "Source": MARKETS["MA"].source_taux, "Mise à jour": "Hypothèse fixe, modifiable"},

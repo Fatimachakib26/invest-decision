@@ -88,7 +88,7 @@ if plans and price_cache.get((plans[-1]["marche_code"], plans[-1]["devise"])) is
             st.progress(min(1.0, max(0.0, snap["progression"])),
                         text=f"🎯 Objectif : {pct(snap['progression'], 0)} de {money(snap['objectif'], c)}")
         else:
-            st.caption("🎯 Pas d'objectif chiffré : ajoutez-le à l'étape 1 de « Mon parcours ».")
+            st.caption("🎯 Pas d'objectif chiffré : ajoutez-le dans « Analyse détaillée ».")
     with g2:
         st.progress(pa["temps_ecoule"], text=f"⏳ Temps écoulé : {pa['mois']} mois sur {int(lp.get('horizon', 0)) * 12} "
                                              f"· versé prévu {money(pa['verse_prevu'], c)}")
@@ -149,7 +149,7 @@ if 0 < step < len(STEP_LABELS) - 1:
                   "Vos réponses sont conservées."))
 if not plans:
     items.append(("conseil", "Construire votre plan d'investissement",
-                  "Environ 10 minutes : profil, stratégie testée, scénarios et fiche de décision."))
+                  "Environ 2 minutes : profil, stratégie testée, scénarios et fiche de décision."))
 if user and plans and not accounts.alert_settings(user).get("actif"):
     items.append(("info", "Activer les alertes par e-mail",
                   "Soyez prévenu dans la minute en cas de rééquilibrage, de perte ou de concentration."
@@ -164,7 +164,7 @@ with st.container(border=True):
     else:
         html('<div class="qi-allgood">✓ Rien d\'urgent. Vos plans sont dans les clous.</div>')
     b1, b2, b3 = st.columns(3)
-    b1.page_link("views/investor/journey.py", label="Créer mon profil", icon=":material/explore:")
+    b1.page_link("views/investor/plan.py", label="Mon plan", icon=":material/explore:")
     b2.page_link("views/investor/decision_help.py", label="Ma synthèse", icon=":material/fact_check:")
     b3.page_link("views/investor/markets_page.py", label="Explorer les marchés", icon=":material/candlestick_chart:")
 
@@ -250,7 +250,7 @@ else:
             else:
                 st.info("Plan enregistré récemment : la valeur s'affichera dès les prochaines cotations.")
             if len(plans) > 1:
-                st.caption(f"Plan le plus récent sur {len(plans)} — tous vos plans sont dans « Mon portefeuille ».")
+                st.caption(f"Plan le plus récent sur {len(plans)} — tous vos plans sont dans « Mes plans ».")
 
 # ------------------------------------------------------------------ 4. Actualités
 section("Actualités", "Yahoo Finance")

@@ -1,11 +1,12 @@
 """
-Collecte des données de marché (Yahoo Finance via yfinance).
+Chargement des cours : copie récente → sources en ligne (core/market_gateway) → dernière copie valide.
 
 Principes :
 - Prix de clôture AJUSTÉS (auto_adjust=True) : dividendes et splits sont
   intégrés, ce qui rend les rendements comparables entre actifs et avec
   le benchmark SPY. (La colonne « Adj Close » des scripts du cours
   n'existe plus dans yfinance ≥ 0.2.51.)
+- Une copie de moins de 12 h n'est pas retéléchargée (clôtures quotidiennes, quotas des sources).
 - Aucun téléchargement ne fait planter l'application : un ticker en échec
   est retenté une fois, puis remplacé par la dernière version valide
   conservée sur disque (cache Parquet), avec sa date de récupération.
@@ -19,6 +20,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -28,6 +30,7 @@ from typing import Callable
 import pandas as pd
 
 from config import CACHE_DIR
+from core.market_gateway import currency, download
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +48,7 @@ class MarketData:
     source: dict[str, str] = field(default_factory=dict)   # ticker -> live | cache | missing
     fetched_at: dict[str, datetime] = field(default_factory=dict)
     currencies: dict[str, str | None] = field(default_factory=dict)
+    providers: dict[str, str] = field(default_factory=dict)         # ticker -> Tiingo, Yahoo Finance…
     messages: list[str] = field(default_factory=list)
 
     @property
@@ -125,9 +129,16 @@ def yahoo_currency(ticker: str) -> str | None:
 # --------------------------------------------------------------------------- #
 # Cache disque : un fichier Parquet par ticker + métadonnées JSON
 # --------------------------------------------------------------------------- #
+_META_LOCK = threading.Lock()
+
+
 class PriceCache:
-    def __init__(self, directory: Path = CACHE_DIR):
+    """Copie locale des séries, doublée dans la base quand elle est permanente (PostgreSQL) :
+    après un redémarrage du site, les derniers cours sont retrouvés sans tout retélécharger."""
+
+    def __init__(self, directory: Path = CACHE_DIR, mirror=None):
         self.dir = Path(directory)
+        self.mirror = mirror                                # backend.db.Database permanente, ou None
         self.dir.mkdir(parents=True, exist_ok=True)
         self.meta_path = self.dir / "meta.json"
 
@@ -143,18 +154,58 @@ class PriceCache:
     def _write_meta(self, meta: dict) -> None:
         self.meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    def save(self, ticker: str, series: pd.Series, fetched_at: datetime, currency: str | None) -> None:
-        """Fusionne la nouvelle série avec l'historique déjà conservé."""
+    def save(self, ticker: str, series: pd.Series, fetched_at: datetime, currency: str | None,
+             provider: str = "Yahoo Finance", requested_from: date | None = None) -> None:
+        """Fusionne avec l'historique conservé s'il vient de la même source, sinon le remplace
+        (les ajustements de dividendes diffèrent d'une source à l'autre)."""
         series = series.dropna()
         if series.empty:
             return
-        old = self.load_series(ticker)
-        merged = series.combine_first(old) if old is not None else series  # le neuf prime
-        merged.sort_index().rename("close").to_frame().to_parquet(self._file(ticker))
-        meta = self._meta()
-        meta[ticker] = {"fetched_at": fetched_at.isoformat(timespec="seconds"),
-                        "currency": currency or meta.get(ticker, {}).get("currency")}
-        self._write_meta(meta)
+        with _META_LOCK:
+            meta = self._meta()
+            entry = meta.get(ticker, {})
+            same = entry.get("provider", "Yahoo Finance") == provider
+            old = self.load_series(ticker) if same else None
+            merged = series.combine_first(old) if old is not None else series  # le neuf prime
+            merged.sort_index().rename("close").to_frame().to_parquet(self._file(ticker))
+            asked = [d for d in (entry.get("requested_from") if same else None,
+                                 requested_from.isoformat() if requested_from else None) if d]
+            currency = currency or entry.get("currency")
+            meta[ticker] = {"fetched_at": fetched_at.isoformat(timespec="seconds"), "currency": currency,
+                            "provider": provider, "requested_from": min(asked) if asked else None}
+            self._write_meta(meta)
+        if self.mirror is not None:
+            from backend import store
+            store.save_price(self.mirror, ticker, provider, currency, fetched_at.replace(tzinfo=None),
+                             self._file(ticker).read_bytes())
+
+    def restore(self, ticker: str) -> None:
+        """Récupère la copie de la base si le fichier local a disparu."""
+        if self.mirror is None or self._file(ticker).exists():
+            return
+        from backend import store
+        from backend.db import BackendUnavailable
+        try:
+            row = store.load_price(self.mirror, ticker)
+        except BackendUnavailable:
+            return
+        if row:
+            with _META_LOCK:
+                self._file(ticker).write_bytes(row["payload"])
+                meta = self._meta()
+                meta[ticker] = {"fetched_at": row["fetched_at"].isoformat(timespec="seconds"), "currency": row["currency"],
+                                "provider": row["provider"], "requested_from": None}
+                self._write_meta(meta)
+
+    def provider(self, ticker: str) -> str:
+        return self._meta().get(ticker, {}).get("provider", "Yahoo Finance")
+
+    def fresh(self, ticker: str, start: date, now: datetime, max_age: timedelta) -> bool:
+        """Copie récente et couvrant la période demandée."""
+        entry = self._meta().get(ticker, {})
+        stamp, asked = entry.get("fetched_at"), entry.get("requested_from")
+        return bool(stamp and asked and asked <= start.isoformat()
+                    and timedelta(0) <= now - datetime.fromisoformat(stamp) < max_age and self._file(ticker).exists())
 
     def load_series(self, ticker: str) -> pd.Series | None:
         path = self._file(ticker)
@@ -174,6 +225,23 @@ class PriceCache:
         return (datetime.fromisoformat(stamp) if stamp else None, entry.get("currency"))
 
 
+def _mirror():
+    """Base permanente si elle est configurée (sinon la copie locale suffit)."""
+    from backend.db import get_db
+    db = get_db()
+    return db if db.permanent else None
+
+
+def _official_copy(cache: PriceCache, t: str, batch: pd.DataFrame, lo, hi) -> pd.Series | None:
+    """Change : une copie officielle de moins de 7 jours vaut mieux que le cours Yahoo du jour (écart d'environ 3 %)."""
+    if not t.endswith("=X") or batch.attrs.get("providers", {}).get(t) != "Yahoo Finance" \
+            or cache.provider(t) == "Yahoo Finance":
+        return None
+    s = cache.load_series(t)
+    s = s.loc[lo:hi] if s is not None else None
+    return s if s is not None and len(s) and (hi - s.index[-1]).days <= 7 else None
+
+
 # --------------------------------------------------------------------------- #
 # Point d'entrée
 # --------------------------------------------------------------------------- #
@@ -183,43 +251,68 @@ def load_prices(
     end: date,
     *,
     cache_dir: Path = CACHE_DIR,
-    downloader: Downloader = yahoo_download,
-    currency_fn: CurrencyFn = yahoo_currency,
+    downloader: Downloader = download,
+    currency_fn: CurrencyFn = currency,
+    fresh_for: timedelta | None = None,
     retry_delay: float = 1.0,
     now: Callable[[], datetime] = datetime.now,
 ) -> MarketData:
     """Télécharge les prix ajustés de `tickers` sur [start, end].
 
-    Ordre de priorité par ticker : téléchargement groupé → nouvelle tentative
-    individuelle → cache disque → échec déclaré.
+    Ordre de priorité par ticker : copie de moins de `fresh_for` → téléchargement → nouvelle
+    tentative individuelle → dernière copie valide → échec déclaré.
     """
     tickers = list(dict.fromkeys(t.strip().upper() for t in tickers if t and t.strip()))
-    cache = PriceCache(cache_dir)
+    cache = PriceCache(cache_dir, _mirror() if Path(cache_dir) == CACHE_DIR else None)
     md = MarketData(prices=pd.DataFrame(dtype=float))
     series: dict[str, pd.Series] = {}
+    lo, hi = pd.Timestamp(start), pd.Timestamp(end)
 
-    # 1. Téléchargement groupé (rapide, une seule requête)
-    try:
-        batch = downloader(tickers, start, end)
-    except Exception as exc:
-        md.messages.append(f"Téléchargement Yahoo Finance impossible : {exc}")
-        batch = pd.DataFrame(columns=tickers, dtype=float)
+    # 0. Copies récentes : aucune requête
+    todo = []
+    for t in tickers:
+        cache.restore(t)
+        s = cache.load_series(t) if fresh_for and cache.fresh(t, start, now(), fresh_for) else None
+        s = s.loc[lo:hi] if s is not None else None
+        if s is None or s.empty:
+            todo.append(t)
+            continue
+        series[t], md.source[t] = s, LIVE
+        md.fetched_at[t], md.currencies[t] = cache.info(t)
+        md.providers[t] = cache.provider(t)
+
+    # 1. Téléchargement groupé
+    batch = pd.DataFrame(columns=todo, dtype=float)
+    if todo:
+        try:
+            batch = downloader(todo, start, end)
+        except Exception as exc:
+            md.messages.append(f"Téléchargement des cours impossible : {exc}")
+    downloaded: list[str] = []
+    md.messages += batch.attrs.get("notes", [])
 
     stamp = now()
     pending = []
-    for t in tickers:
+    for t in todo:
         s = batch[t].dropna() if t in batch.columns else pd.Series(dtype=float)
         if s.empty:
             pending.append(t)
+        elif _official_copy(cache, t, batch, lo, hi) is not None:
+            series[t] = _official_copy(cache, t, batch, lo, hi)
+            md.source[t] = CACHE
+            md.fetched_at[t], md.currencies[t] = cache.info(t)
+            md.providers[t] = cache.provider(t)
         else:
             series[t] = s
             md.source[t], md.fetched_at[t] = LIVE, stamp
+            md.providers[t] = batch.attrs.get("providers", {}).get(t, "Yahoo Finance")
+            downloaded.append(t)
 
     # 2. Nouvelle tentative pour les tickers en échec. Si TOUT le lot a échoué,
     #    c'est probablement une coupure réseau : une seule tentative groupée
     #    suffit (inutile d'attendre un délai d'expiration par ticker).
     if pending:
-        groups = [pending[:]] if len(pending) == len(tickers) else [[t] for t in pending]
+        groups = [pending[:]] if len(pending) == len(todo) else [[t] for t in pending]
         for group in groups:
             time.sleep(retry_delay)
             try:
@@ -231,20 +324,21 @@ def load_prices(
                 if not s.empty:
                     series[t] = s
                     md.source[t], md.fetched_at[t] = LIVE, now()
+                    md.providers[t] = retry.attrs.get("providers", {}).get(t, "Yahoo Finance")
+                    downloaded.append(t)
                     pending.remove(t)
 
     # 3. Repli sur le cache disque (dernières données valides connues)
-    lo, hi = pd.Timestamp(start), pd.Timestamp(end)
     for t in pending:
         cached = cache.load_series(t)
         cached = cached.loc[lo:hi] if cached is not None else None
-        fetched, currency = cache.info(t)
+        fetched, quoted_in = cache.info(t)
         if cached is not None and not cached.empty:
             series[t] = cached
             md.source[t], md.fetched_at[t] = CACHE, fetched or now()
-            md.currencies[t] = currency
+            md.currencies[t], md.providers[t] = quoted_in, cache.provider(t)
             md.messages.append(
-                f"{t} : Yahoo Finance indisponible, utilisation des données en cache"
+                f"{t} : sources en ligne indisponibles, utilisation de la dernière copie"
                 f" du {md.fetched_at[t]:%d/%m/%Y %H:%M}."
             )
         else:
@@ -252,13 +346,11 @@ def load_prices(
             md.messages.append(f"{t} : aucune donnée téléchargée et aucun cache disponible.")
 
     # 4. Devises + sauvegarde des séries fraîches dans le cache
-    for t in tickers:
-        if md.source.get(t) != LIVE:
-            continue
+    for t in downloaded:
         cached_currency = cache.info(t)[1]
         md.currencies[t] = cached_currency or currency_fn(t)
         try:
-            cache.save(t, series[t], md.fetched_at[t], md.currencies[t])
+            cache.save(t, series[t], md.fetched_at[t], md.currencies[t], md.providers[t], start)
         except Exception as exc:  # disque plein, droits… : non bloquant
             log.warning("Écriture du cache impossible pour %s : %s", t, exc)
 
