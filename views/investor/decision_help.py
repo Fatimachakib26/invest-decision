@@ -12,7 +12,7 @@ from core.investor import opportunity as O
 from core.investor.profile import PROFILES
 
 page_header("Synthèse de l'opportunité", "Score global, niveau de risque et compatibilité avec votre profil, "
-            "avec une méthode transparente. Aide à la réflexion, jamais un ordre d'achat.", "Aide à la décision")
+            "avec une méthode transparente. Aide à la réflexion, jamais un ordre d'achat.", "3 · Ma synthèse")
 ctx = context("dh")
 if ctx is None:
     st.stop()
@@ -83,7 +83,7 @@ with c3:
     st.markdown("#### 🔎 Points à vérifier")
     st.markdown("\n".join(f"- {t}" for t in o.a_verifier))
 st.caption("La compatibilité porte sur ce placement **seul**. Dans un portefeuille diversifié, une petite part d'un "
-           "placement plus risqué peut rester cohérente avec votre profil : voir « Ma stratégie ».")
+           "placement plus risqué peut rester cohérente avec votre profil : voir « Mon parcours ».")
 next_actions(pick, order, "synthese")
 
 with st.expander("📊 Détail du score global (sous-notes et barèmes)"):

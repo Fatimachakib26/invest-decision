@@ -18,8 +18,8 @@ from core.investor.notify import smtp_config
 from core.investor.review import decisions_to_review, progress_and_alerts, snapshot
 
 MARKET_CHOICES = {"Maroc · MAD": ("MA", "MAD"), "International · USD": ("INT", "USD")}
-STEP_LABELS = ["Ma situation", "Ma situation", "Mes possibilités", "Mes possibilités", "Comparer et simuler",
-               "Comparer et simuler", "Comparer et simuler", "Ma décision"]
+STEP_LABELS = ["Mon profil", "Mon profil", "Mon profil", "Mes placements", "Mes placements",
+               "Mes placements", "Mes placements", "Ma synthèse"]
 
 user = st.session_state.get("user")
 name = st.session_state.get("user_name", "")
@@ -88,7 +88,7 @@ if plans and price_cache.get((plans[-1]["marche_code"], plans[-1]["devise"])) is
             st.progress(min(1.0, max(0.0, snap["progression"])),
                         text=f"🎯 Objectif : {pct(snap['progression'], 0)} de {money(snap['objectif'], c)}")
         else:
-            st.caption("🎯 Pas d'objectif chiffré : ajoutez-le à l'étape 1 de « Ma stratégie ».")
+            st.caption("🎯 Pas d'objectif chiffré : ajoutez-le à l'étape 1 de « Mon parcours ».")
     with g2:
         st.progress(pa["temps_ecoule"], text=f"⏳ Temps écoulé : {pa['mois']} mois sur {int(lp.get('horizon', 0)) * 12} "
                                              f"· versé prévu {money(pa['verse_prevu'], c)}")
@@ -165,7 +165,7 @@ with st.container(border=True):
         html('<div class="qi-allgood">✓ Rien d\'urgent. Vos plans sont dans les clous.</div>')
     b1, b2, b3 = st.columns(3)
     b1.page_link("views/investor/journey.py", label="Créer mon profil", icon=":material/explore:")
-    b2.page_link("views/investor/follow.py", label="Mes plans et mes alertes", icon=":material/monitoring:")
+    b2.page_link("views/investor/decision_help.py", label="Ma synthèse", icon=":material/fact_check:")
     b3.page_link("views/investor/markets_page.py", label="Explorer les marchés", icon=":material/candlestick_chart:")
 
 if d is None:

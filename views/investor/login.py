@@ -60,11 +60,12 @@ réel.</p></div>""")
         st.button("Créer mon profil →", type="primary", width="stretch", on_click=_set_mode, args=("construire",),
                   key="cta_main")
 
-    st.markdown("#### Le parcours en 4 étapes")
+    st.markdown("#### Le parcours en 3 étapes")
     html('<div class="qi-steps">' + "".join(
         f'<div class="qi-step"><span>{i}</span><b>{t}</b><small>{d}</small></div>'
-        for i, (t, d) in enumerate([("Vos objectifs", "montant, durée, marché"), ("Votre profil", "niveau de risque accepté"),
-                                    ("Comparaison", "stratégies et scénarios"), ("Votre fiche", "résumé à conserver")], 1))
+        for i, (t, d) in enumerate([("Mon profil", "marché, objectif, durée, risque accepté"),
+                                    ("Mes placements", "stratégies comparées et scénarios"),
+                                    ("Ma synthèse", "résumé à conserver")], 1))
          + "</div>")
 
     ex = _example_result()

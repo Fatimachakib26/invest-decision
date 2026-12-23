@@ -378,3 +378,8 @@ Synthèse : 4 cartes répondant aux 4 questions de l'investisseur. Gains possibl
 ## Accueil et termes techniques
 - Accueil : phrase de bénéfice, deux choix distincts (« Découvrir avec un exemple · 2 min », « Créer mon profil · 10 min » en principal), parcours en 4 étapes, aperçu d'une fiche (données fictives, calculées avec le modèle de la démo), marchés disponibles indiqués ; textes secondaires éclaircis.
 - Définitions sur place (info-bulles et légendes) de Volatilité, Sharpe, Pire baisse et Mois positifs (`investor_ui.TERMS`).
+
+## Parcours simplifié et cas de présentation
+- Menu : Accueil · 1 Mon profil · 2 Découvrir les placements (Placements, Comparer) · 3 Ma synthèse · Simulation · Aide (démonstration, glossaire, méthode, présentation) · Pour aller plus loin (marchés, actualités). « Portefeuille réel » et « Mes plans » retirés du menu (pages conservées).
+- Parcours en 3 étapes : Mon profil → Mes placements → Ma synthèse. Première page allégée : devise choisie selon le marché ; devise, frais et placements dans « Voir les hypothèses et les sources » ; situation financière repliée.
+- Simulateur : 3 cas de présentation comparables (`core/investor/cases.py`) et tableau côte à côte ; explication pour le jury dans `docs/CAS_PRESENTATION_JURY.md`.

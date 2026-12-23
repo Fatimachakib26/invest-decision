@@ -35,11 +35,10 @@ from core.investor.strategies import ALL_NAMES, METHODS, NAMES, REFERENCES, prop
 from core.portfolio import buy_and_hold_returns
 
 inv = st.session_state.setdefault("inv", {"step": 0, "reached": 0})
-LABELS = ["Marché et situation", "Vos réponses", "Votre profil", "Placements",
-          "Stratégies", "Résultats", "Risques", "Décision"]
-# 4 étapes visibles, chacune regroupant un ou plusieurs écrans
-STAGES = [("Ma situation et mon objectif", [0, 1]), ("Mes possibilités", [2, 3]),
-          ("Comparer et simuler", [4, 5, 6]), ("Ma décision", [7])]
+LABELS = ["Marché et objectif", "Vos réponses", "Votre profil", "Placements",
+          "Stratégies", "Résultats", "Risques", "Synthèse"]
+# 3 étapes visibles, chacune regroupant un ou plusieurs écrans
+STAGES = [("Mon profil", [0, 1, 2]), ("Mes placements", [3, 4, 5, 6]), ("Ma synthèse", [7])]
 Q = {k: (q, opts) for k, q, opts in QUESTIONS}
 # Parcours court : une seule question par écran ; les 4 essentielles d'abord
 SCREENS = ["initial", "duree", "perte", "reaction", "objectif", "part", "connaissance"]   # montants sur un seul écran
@@ -86,12 +85,12 @@ def stage_of(step: int) -> int:
 
 
 def stage_progress(step: int) -> None:
-    """4 étapes cliquables : on peut revenir directement à toute étape déjà atteinte pour modifier une réponse."""
+    """Étapes cliquables : on peut revenir directement à toute étape déjà atteinte pour modifier une réponse."""
     cur = stage_of(step)
     screens = STAGES[cur][1]
     sub = f" · écran {screens.index(step) + 1}/{len(screens)} : {LABELS[step]}" if len(screens) > 1 else ""
-    st.progress((step + 1) / len(LABELS), text=f"Étape {cur + 1} sur 4 · {STAGES[cur][0]}{sub}")
-    cols = st.columns(4)
+    st.progress((step + 1) / len(LABELS), text=f"Étape {cur + 1} sur {len(STAGES)} · {STAGES[cur][0]}{sub}")
+    cols = st.columns(len(STAGES))
     reached = stage_of(min(inv.get("reached", 0), len(LABELS) - 1))
     for i, (col, (name, sc)) in enumerate(zip(cols, STAGES)):
         label = f"{'✓' if i < cur else i + 1}. {name}"
@@ -293,31 +292,38 @@ def step_market() -> None:
     devs = list(m.devises)
     if mk == "INT" and res == "MA":
         devs = ["MAD", "USD", "EUR"]
-    cur = inv.get("currency") if inv.get("currency") in devs else devs[0]
-    inv["currency"] = st.selectbox("Devise d'affichage", devs, index=devs.index(cur),
-                                   help="Tous les montants, prix et frais seront convertis dans cette devise.")
-    st.info(market_note(m.code, inv["currency"], res), icon="🌍")
+    # Devise choisie automatiquement selon le marché (MAD au Maroc), modifiable dans les hypothèses
+    if inv.get("currency") not in devs:
+        inv["currency"] = devs[0]
+    if mk == "INT" and res == "MA":
+        st.caption("🌐 Placements étrangers : depuis le Maroc, leur achat dépend des règles de l'Office des Changes. "
+                   "Résultats présentés en simulation, accès à vérifier avec votre banque.")
     f = fees()
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        card("Devise et taux",
-             f"Devise : <b>{ccy()}</b><br>Taux sans risque : "
-             f"<b>{pct(f['rf'], 2)}</b><br><small>{m.source_taux}</small><br>Inflation : "
-             f"<b>{pct(m.inflation)}</b><br><small>{m.source_inflation}</small>")
-    with c2:
-        card("Frais estimés",
-             f"À chaque achat : <b>{pct(f['achat'], 2)}</b><br>"
-             f"Conversion de devise : <b>{pct(f['change'], 2)}</b><br>"
-             f"Frais annuels (garde, fonds) : <b>{pct(f['annuels'], 2)}</b><br>"
-             f"<small>Hypothèses modifiables ci-dessous</small>")
-    with c3:
-        card("Placements disponibles",
-             f"<b>{len(m.etfs())}</b> fonds (ETF, monétaire)<br><b>{len(m.stocks())}</b> "
-             f"actions<br>Classes : "
-             + ", ".join(sorted({cls_name(a.classe) for a in m.assets})))
+    with st.expander(f"📑 Voir les hypothèses et les sources (devise {ccy()}, frais, placements disponibles)"):
+        inv["currency"] = st.selectbox("Devise d'affichage", devs, index=devs.index(inv["currency"]),
+                                       help="Choisie automatiquement selon le marché. Tous les montants, prix et "
+                                            "frais sont convertis dans cette devise.")
+        st.markdown(market_note(m.code, inv["currency"], res))
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            card("Devise et taux",
+                 f"Devise : <b>{ccy()}</b><br>Taux sans risque : "
+                 f"<b>{pct(f['rf'], 2)}</b><br><small>{m.source_taux}</small><br>Inflation : "
+                 f"<b>{pct(m.inflation)}</b><br><small>{m.source_inflation}</small>")
+        with c2:
+            card("Frais estimés",
+                 f"À chaque achat : <b>{pct(f['achat'], 2)}</b><br>"
+                 f"Conversion de devise : <b>{pct(f['change'], 2)}</b><br>"
+                 f"Frais annuels (garde, fonds) : <b>{pct(f['annuels'], 2)}</b><br>"
+                 f"<small>Modifiables dans « Paramètres avancés »</small>")
+        with c3:
+            card("Placements disponibles",
+                 f"<b>{len(m.etfs())}</b> fonds (ETF, monétaire)<br><b>{len(m.stocks())}</b> "
+                 f"actions<br>Classes : "
+                 + ", ".join(sorted({cls_name(a.classe) for a in m.assets})))
+        if inv.get("market", "MA") == "MA" or inv.get("residence", "MA") == "MA":
+            st.caption("🧪 Placements étrangers : accès non confirmé, résultats simulés.")
     data_banner(data())
-    if inv.get("market", "MA") == "MA" or inv.get("residence", "MA") == "MA":
-        st.caption("🧪 Placements étrangers : accès non confirmé, résultats simulés.")
     situation_form()
     if st.toggle("⚙️ Paramètres avancés", value=inv.get("advanced", False),
                  help="Frais, taux, fenêtres d'analyse et liste détaillée des placements."):
@@ -376,7 +382,7 @@ def situation_form() -> None:
     tolérance au risque. Un champ vide reste inconnu (jamais supposé favorable)."""
     known = sum(inv.get(k) is not None for k, _ in SITUATION)
     with st.expander(f"🏠 Ma situation financière ({known}/{len(SITUATION)} renseignés, facultatif)",
-                     expanded=known == 0):
+                     expanded=False):
         cols = st.columns(3)
         for i, (k, lab) in enumerate(SITUATION):
             v = cols[i % 3].number_input(f"{lab} ({ccy()})", min_value=0.0, value=inv.get(k), step=500.0,
@@ -1329,7 +1335,7 @@ def step_decision() -> None:
 # --------------------------------------------------------------------------- #
 # Affichage
 # --------------------------------------------------------------------------- #
-page_header("Créer mon profil et explorer des stratégies", "4 étapes : situation, possibilités, comparaison, décision.", "Mon profil investisseur")
+page_header("Mon parcours", "3 étapes : mon profil, mes placements, ma synthèse.", "1 · Mon profil")
 demo_banner()
 if st.session_state.pop("resumed", None):
     st.toast("Parcours repris là où vous l'aviez laissé.", icon="💾")
