@@ -1,29 +1,24 @@
-"""Questionnaire de satisfaction : réponses ANONYMES (aucun identifiant), une ligne JSON par réponse."""
+"""Questionnaire de satisfaction : réponses ANONYMES (aucun lien avec un compte), table `feedback`."""
 from __future__ import annotations
 
-import json
 from collections import Counter
-from datetime import datetime
 from pathlib import Path
 
-from config import ROOT_DIR
+import sqlalchemy as sa
 
-FEEDBACK_FILE = ROOT_DIR / "data" / "feedback" / "feedback.jsonl"
-
-
-def save_feedback(note: int | None, difficult: list[str], comment: str, path: Path = FEEDBACK_FILE) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    row = {"date": datetime.now().isoformat(timespec="minutes"), "note": note, "ecrans_difficiles": list(difficult),
-           "commentaire": comment.strip()[:1000]}
-    with path.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+from backend import schema as S
+from backend import store
+from backend.db import get_db
 
 
-def load_feedback(path: Path = FEEDBACK_FILE) -> list[dict]:
-    try:
-        return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
-    except (OSError, ValueError):
-        return []
+def save_feedback(note: int | None, difficult: list[str], comment: str, directory: Path | None = None) -> None:
+    store.save_feedback(get_db(directory), note, difficult, comment)
+
+
+def load_feedback(directory: Path | None = None) -> list[dict]:
+    with get_db(directory).read() as con:
+        rows = con.execute(sa.select(S.feedback).order_by(S.feedback.c.id)).all()
+    return [{"date": r.created_at, "note": r.note, "ecrans_difficiles": r.screens, "commentaire": r.comment} for r in rows]
 
 
 def difficult_screens(rows: list[dict]) -> Counter:

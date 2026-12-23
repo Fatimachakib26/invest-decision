@@ -31,9 +31,12 @@ def clean_fx(s: pd.Series, threshold: float = 0.015) -> pd.Series:
     return clean_fx_report(s, threshold)[0]
 
 
-def fx_rate(legs: tuple[tuple[str, int], ...], quotes: pd.DataFrame) -> pd.Series:
-    """Cours de conversion = Π cours^puissance (cours nettoyés, dates communes)."""
-    parts = [clean_fx(quotes[tk]) ** power for tk, power in legs]
+def fx_rate(legs: tuple[tuple[str, int], ...], quotes: pd.DataFrame, official: frozenset = frozenset()) -> pd.Series:
+    """Cours de conversion = Π cours^puissance (dates communes).
+
+    Les cours de Yahoo sont nettoyés de leurs pics erronés ; ceux des banques centrales (`official`) sont gardés
+    tels quels : un filtre y effacerait de vrais mouvements (ex. euro, 23 janvier 2015)."""
+    parts = [(quotes[tk].dropna() if tk in official else clean_fx(quotes[tk])) ** power for tk, power in legs]
     df = pd.concat(parts, axis=1).sort_index().ffill(limit=MAX_FILL).dropna()
     return df.prod(axis=1)
 

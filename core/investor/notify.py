@@ -1,16 +1,14 @@
 """
 Alertes par e-mail (SMTP) pour les plans enregistrés.
 
-- Configuration SMTP lue dans les variables d'environnement (jamais dans le code ni dans Git) :
+- Configuration SMTP lue dans les variables d'environnement ou les secrets Streamlit (jamais dans Git) :
   QI_SMTP_HOST, QI_SMTP_PORT (587 par défaut), QI_SMTP_USER, QI_SMTP_PASSWORD, QI_SMTP_FROM (facultatif).
 - Alertes détectées : rééquilibrage nécessaire, perte au-delà de la limite acceptée, concentration.
-- Chaque alerte n'est envoyée qu'une fois tant qu'elle reste active (journal data/alerts/sent.json) ;
+- Chaque alerte n'est envoyée qu'une fois tant qu'elle reste active (table alerts_sent) ;
   si elle disparaît puis revient, elle est renvoyée.
 """
 from __future__ import annotations
 
-import json
-import os
 import smtplib
 import ssl
 from dataclasses import dataclass
@@ -20,10 +18,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from config import ROOT_DIR
+from backend import settings, store
+from backend.db import get_db
 from core.investor.insights import concentration_alerts
 
-ALERTS_FILE = ROOT_DIR / "data" / "alerts" / "sent.json"
 DRIFT_LIMIT = 0.05   # écart de plus de 5 points à la part choisie → rééquilibrer
 
 # Serveurs SMTP gratuits courants (hôte, port STARTTLS)
@@ -46,7 +44,7 @@ class SmtpConfig:
 
 def smtp_config(env: dict | None = None) -> SmtpConfig | None:
     """Configuration SMTP depuis l'environnement, ou None si elle est incomplète."""
-    e = os.environ if env is None else env
+    e = {k: settings.get(k) for k in settings.NAMES if settings.get(k)} if env is None else env
     host, user, pwd = e.get("QI_SMTP_HOST", ""), e.get("QI_SMTP_USER", ""), e.get("QI_SMTP_PASSWORD", "")
     if not (host and user and pwd):
         return None
@@ -137,24 +135,15 @@ def compose(plan: dict, alerts: list[dict], name: str = "") -> tuple[str, str]:
 
 
 class AlertLog:
-    """Mémorise les alertes déjà envoyées pour ne pas renvoyer le même e-mail chaque minute."""
+    """Mémorise les alertes déjà envoyées pour ne pas renvoyer le même e-mail chaque minute (table alerts_sent)."""
 
-    def __init__(self, path: Path = ALERTS_FILE):
-        self.path = path
-
-    def _load(self) -> dict:
-        try:
-            return json.loads(self.path.read_text(encoding="utf-8"))
-        except (FileNotFoundError, json.JSONDecodeError):
-            return {}
+    def __init__(self, directory: Path | None = None):
+        self.db = get_db(directory)
 
     def new_alerts(self, key: str, alerts: list[dict]) -> list[dict]:
-        sent = set(self._load().get(key, []))
-        return [a for a in alerts if a["id"] not in sent]
+        sent = store.sent_alerts(self.db, key)
+        return [a for a in alerts if a["id"][:200] not in sent]
 
     def record(self, key: str, alerts: list[dict]) -> None:
         """Enregistre les alertes actives (celles qui ont disparu sont oubliées : elles pourront revenir)."""
-        data = self._load()
-        data[key] = sorted({a["id"] for a in alerts})
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        store.record_alerts(self.db, key, {a["id"] for a in alerts})

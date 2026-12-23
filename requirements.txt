@@ -1,4 +1,4 @@
-# QuantInvest Pro — dépendances
+# Invest Décision — dépendances
 # Versions testées (Python 3.12 et 3.13) indiquées en commentaire ; les bornes
 # autorisent les correctifs sans risquer une rupture de version majeure.
 streamlit>=1.67,<2        # testé : 1.67.0 (st.navigation masquée, st.html avec JavaScript)
@@ -10,4 +10,6 @@ yfinance>=1.0,<2          # testé : 1.8.0 (cours ajustés par défaut)
 plotly>=6.0,<8            # testé : 7.1.0
 pyarrow>=18               # testé : 26.0.1 (cache Parquet)
 openpyxl>=3.1,<4          # testé : 3.1.5 (export Excel)
+sqlalchemy>=2.0,<3        # testé : 2.1.10 (base des comptes)
+psycopg[binary]>=3.2,<4   # testé : 3.3.11 (PostgreSQL, si DATABASE_URL est défini)
 pytest>=8                 # testé : 9.1.1 et 9.2.0

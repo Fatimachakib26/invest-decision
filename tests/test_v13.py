@@ -483,11 +483,11 @@ def test_data_quality_is_informative():
 # --------------------------------------------------------------------------- #
 def test_accounts_migrate_from_json_to_sqlite(tmp_path):
     import json as _json
+    import hashlib
     from core.investor.accounts import Accounts
-    old = Accounts(tmp_path)
-    assert old.create("ancien", "motdepasse1", "motdepasse1") == []
-    data = old._load()
-    (tmp_path / "accounts.db").unlink()
+    salt = bytes(range(16))                                 # format écrit par les anciennes versions
+    data = {"ancien": {"salt": salt.hex(), "nom": "Ancien", "cree_le": "2026-01-02T10:00", "plans": [], "reglages": {},
+                       "hash": hashlib.pbkdf2_hmac("sha256", b"motdepasse1", salt, 200_000).hex()}}
     (tmp_path / "users.json").write_text(_json.dumps(data), encoding="utf-8")
     acc = Accounts(tmp_path)
     assert acc.authenticate("ancien", "motdepasse1")

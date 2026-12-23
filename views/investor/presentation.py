@@ -21,12 +21,12 @@ st.markdown("""
 
 st.markdown("### 2. Le fonctionnement")
 c = st.columns(4)
-for col, (t, d) in zip(c, [("🙋 Questions", "Une question par écran, « Je ne sais pas » possible, profil expliqué."),
+for col, (t, d) in zip(c, [("🙋 Questions", "Huit questions, une par écran, sans compte ni jargon."),
                            ("🧪 Stratégies testées", "Trois stratégies testées sur des périodes passées jamais vues, "
                                                     "frais et change compris, comparées à des repères simples."),
                            ("📈 Scénarios", "Deux méthodes de projection : défavorable, médian, favorable — "
                                            "jamais une promesse."),
-                           ("🧾 Décision", "Résumé en une page, fiche téléchargeable, suivi du plan.")]):
+                           ("🧾 Décision", "Une page de résultat, puis un plan enregistré et suivi.")]):
     col.markdown(f"**{t}**\n\n{d}")
 
 st.markdown("### 3. Résultats clés")
@@ -37,13 +37,13 @@ st.markdown("""
 - **Risques et coûts concrets** : alerte de concentration, perte en dirhams si baisse de 10/20/30 %, résultat avant/après frais.
 - **Honnêteté des tests** : quand une simple répartition à parts égales fait mieux, l'application le dit.
 - **Qualité des données visible** : date de mise à jour, période observée, statut (récentes, anciennes, démonstration).
-- **Fiabilité** : 157 tests automatiques, relancés à chaque modification (GitHub Actions).
+- **Fiabilité** : plus de 280 tests automatiques, relancés à chaque modification (GitHub Actions).
 """)
 
 st.markdown("### 4. Limites")
 st.markdown("""
 - Le passé ne garantit pas l'avenir ; les projections reposent sur des hypothèses.
-- Données Yahoo Finance : certaines séries marocaines sont incomplètes ou simulées (signalé à l'écran).
+- Cours : Tiingo, Twelve Data ou Yahoo Finance ; change : Bank Al-Maghrib et BCE. Certaines séries marocaines sont incomplètes ou simulées (signalé à l'écran).
 - Impôts non simulés ; accès réel aux placements à confirmer auprès de la banque.
 - Outil pédagogique : **aucun ordre réel n'est passé**, ce n'est pas un conseil en investissement.
 """)
@@ -60,12 +60,11 @@ st.markdown("### 6. Démonstration guidée en 2 minutes (soutenance)")
 st.markdown("""
 | Temps | Écran | Ce qu'on montre | Phrase clé |
 |---|---|---|---|
-| 0:00 – 0:15 | Accueil | Les deux parcours : **Découvrir** et **Construire mon plan** | « On peut découvrir sans compte. » |
-| 0:15 – 0:35 | Construire mon plan → mode démo | Une question par écran, « Je ne sais pas » | « Pas de jargon, une réponse prudente si on hésite. » |
-| 0:35 – 0:50 | Votre profil | Profil + fiche « À retenir » | « Le profil est expliqué, pas imposé. » |
-| 0:50 – 1:15 | Stratégies | Tests sur périodes non vues, repères parts égales et sans risque | « On compare honnêtement à des repères simples. » |
-| 1:15 – 1:40 | Résultats | **Résumé de décision**, statut des données, détails repliés | « L'essentiel en 5 chiffres ; le reste s'ouvre au besoin. » |
-| 1:40 – 2:00 | Décision | Plan en une page, fiche téléchargée | « La décision reste à l'investisseur. » |
+| 0:00 – 0:15 | Accueil | Un bouton, un exemple chiffré | « On commence sans compte. » |
+| 0:15 – 0:50 | Mon plan | 8 questions, une par écran | « Pas de jargon, et les pertes sont montrées en dirhams. » |
+| 0:50 – 1:20 | Résultat | Trois issues, répartition, risque à accepter | « On montre ce qu'on peut perdre avant de proposer. » |
+| 1:20 – 1:35 | Non, moins de risque | Le plan se recalcule | « Le plan s'adapte à la personne, pas l'inverse. » |
+| 1:35 – 2:00 | Simulateur, 3 cas | Prudent, modéré, dynamique côte à côte | « La décision reste à l'investisseur. » |
 """)
-st.caption("Conseil : lancer le mode démo (données fictives, aucune connexion requise) pour une démonstration sans aléa.")
+st.caption("Sans Internet : Mon compte → Utiliser des données fictives.")
 disclaimer()

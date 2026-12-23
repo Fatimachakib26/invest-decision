@@ -32,7 +32,7 @@ class Asset:
     type: str              # "ETF", "Action" ou "Fonds"
     description: str
     plafond: float         # poids maximal dans un portefeuille
-    synthetique: bool = False   # série calculée (pas de cotation Yahoo Finance)
+    synthetique: bool = False   # série calculée (pas de cotation)
 
 
 @dataclass(frozen=True)
@@ -55,7 +55,7 @@ class Market:
 
     @property
     def tickers(self) -> list[str]:
-        """Actifs à télécharger sur Yahoo Finance."""
+        """Actifs à télécharger."""
         return [a.ticker for a in self.assets if not a.synthetique]
 
     def etfs(self) -> list[str]:
@@ -128,7 +128,7 @@ INTERNATIONAL = Market(
 )
 MARKETS = {"MA": MAROC, "INT": INTERNATIONAL}
 
-# Conversion devise_source → devise_cible = produit des cours Yahoo Finance élevés à
+# Conversion devise_source → devise_cible = produit des cours élevés à
 # la puissance indiquée. USD → MAD passe par le cours croisé EUR/MAD ÷ EUR/USD : la
 # série directe USDMAD=X de Yahoo contient des pics erronés de ±5 % en une séance.
 FX = {("USD", "MAD"): (("EURMAD=X", 1), ("EURUSD=X", -1)), ("EUR", "MAD"): (("EURMAD=X", 1),),

@@ -13,26 +13,27 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from components.investor_ui import (page_header, assistant, card, data_banner, demo_banner, disclaimer, market_prices, money,
-                                    pct, pe_ratios, takeaway, term_columns, terms_caption, why)
+                                    pct, pe_ratios, sources_text, takeaway, term_columns, terms_caption, why)
+from components.plan_data import strategies
 from components.theme import html
 from config import COLORS
 from core.investor import accounts as acc
 from core.investor.decision import build_sheet
-from core.investor.markets import CLASSES, MARKETS, MODEL, PLACES, SIMULATION, TO_CHECK, availability, entry_cost
-from core.investor.capacity import assess_capacity, combine
-from core.investor.suitability import ICONS as SUIT_ICONS, INCOMPATIBLE, COMPATIBLE, assess
+from core.investor.markets import CLASSES, MARKETS, PLACES, SIMULATION, TO_CHECK, entry_cost
+from core.investor.capacity import combine
+from core.investor.suitability import ICONS as SUIT_ICONS, COMPATIBLE
 from core.investor.demo import DEMO_PE, demo_prices
 from core.investor.feedback import save_feedback
-from core.investor.insights import (SECTOR_LIMIT, SECTORS, SINGLE_LIMIT, concentration_alerts, drop_scenarios, fee_impact,
+from core.investor.insights import (SECTOR_LIMIT, SINGLE_LIMIT, drop_scenarios, fee_impact,
                                     fee_takeaway, results_takeaway, risk_level, risk_takeaway, strategy_takeaway)
 from components.opportunity_ui import next_actions
 from core.investor.opportunity import decision_points, loss_gap, market_note, profile_summary
+from core.investor.planner import SITUATION, Planner
 from core.investor.profile import (ACCEPTED_LOSS, DONT_KNOW, LIMITS, MAX_POINTS, MIN_POINTS, ORDER, PROFILES, QUESTIONS,
                                    coherence_alerts, compute_profile, horizon_answer, influence)
-from core.investor.projection import bootstrap_project, fx_effect, one_year_scenarios, project, risk_report
-from core.investor.selection import ABSOLUTE, CRITERIA_WEIGHTS, EXPLAIN, allocate, criteria_table, reasons, score_stocks
-from core.investor.strategies import ALL_NAMES, METHODS, NAMES, REFERENCES, propose
-from core.portfolio import buy_and_hold_returns
+from core.investor.projection import one_year_scenarios, project, risk_report
+from core.investor.selection import ABSOLUTE, CRITERIA_WEIGHTS, EXPLAIN, criteria_table, reasons, score_stocks
+from core.investor.strategies import ALL_NAMES, METHODS, NAMES, REFERENCES
 
 inv = st.session_state.setdefault("inv", {"step": 0, "reached": 0})
 LABELS = ["Marché et objectif", "Vos réponses", "Votre profil", "Placements",
@@ -135,10 +136,12 @@ def scale() -> int:
     return 10 if ccy() == "MAD" else 1
 
 
+def engine() -> Planner:
+    return Planner(inv, bool(st.session_state.get("demo")), st.session_state.get("user_name", "Invité"))
+
+
 def fees() -> dict:
-    m = market()
-    base = {"achat": m.frais_achat, "change": m.frais_change, "annuels": m.frais_annuels, "rf": m.taux_sans_risque}
-    return base | inv.get("fees", {})
+    return engine().fees()
 
 
 @st.cache_data(show_spinner=False)
@@ -150,7 +153,7 @@ def data() -> dict | None:
     if st.session_state.get("demo"):
         return _demo(inv.get("market", "MA"), ccy())
     try:
-        with st.spinner("Chargement des cours Yahoo Finance… (jusqu'à une minute la première fois)"):
+        with st.spinner("Chargement des cours… (jusqu'à une minute la première fois)"):
             return market_prices(inv.get("market", "MA"), ccy(), st.session_state.get("inv_nonce", 0))
     except Exception as exc:
         st.error(f"Les cours n'ont pas pu être chargés ni actualisés ({exc}). Vérifiez votre connexion Internet puis "
@@ -173,32 +176,21 @@ def _scores(r: pd.DataFrame, stocks: tuple, core: tuple, pe: dict, profile: str)
     return score_stocks(last[list(stocks)], last[list(core)].mean(axis=1), pe, profile)
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def _propose(r: pd.DataFrame, rf: float, profile: str, class_of: dict, caps: dict, costs: dict, foreign: dict,
-             est: int = 4, test: int = 2, step: int = 6, pool: tuple = (), final: tuple = ()):
-    return propose(r, rf, PROFILES[profile], class_of, caps, est_years=est, test_years=test, step_months=step,
-                   costs=costs, foreign=foreign,
-                   stock_rule=(list(pool), sum(t in pool for t in final), profile) if pool else None,
-                   final_assets=list(final) or None)
-
-
 def wf() -> dict:
     """Fenêtres d'analyse des tests décalés (modifiables dans « Paramètres avancés »)."""
     return {"est": 4, "test": 2, "step": 6} | inv.get("wf", {})
 
 
 def foreign_map() -> dict[str, bool]:
-    """Actif coté dans une autre devise que celle de l'investisseur → frais et risque de change."""
-    return {a.ticker: a.devise != ccy() for a in market().assets}
+    return engine().foreign_map()
 
 
 def costs() -> dict:
-    f = fees()
-    return {"achat": f["achat"], "change": f["change"], "annuels": f["annuels"]}
+    return engine().costs()
 
 
 def status(t: str) -> tuple[str, str]:
-    return availability(market().asset(t), inv.get("market", "MA"), inv.get("residence", "MA"))
+    return engine().status(t)
 
 
 def assets_table(tickers: list[str] | None = None) -> pd.DataFrame:
@@ -214,7 +206,7 @@ def assets_table(tickers: list[str] | None = None) -> pd.DataFrame:
             src = "—"
         else:
             last = d["natifs"][a.ticker].index[-1] if a.ticker in d["natifs"] else None
-            kind = {"live": "Yahoo Finance", "cache": "Copie locale Yahoo"}.get(d["sources"].get(a.ticker), "Indisponible")
+            kind = ("Copie du " if d["sources"].get(a.ticker) == "cache" else "") + d.get("fournisseurs", {}).get(a.ticker, "Données fictives" if st.session_state.get("demo") else "Indisponible")
             src = f"{kind} · {last:%d/%m/%Y}" if last is not None else kind
         stt, why_ = status(a.ticker)
         rows.append({"Code": a.ticker, "Nom": a.nom, "Classe": cls_name(a.classe), "Marché de cotation": PLACES.get(a.ticker, "—"),
@@ -225,24 +217,15 @@ def assets_table(tickers: list[str] | None = None) -> pd.DataFrame:
 
 
 def proposal():
-    r = returns()
-    if r is None:
+    d = data()
+    if d is None:
         return None
-    m = market()
-    chosen_stocks = [s for s in (inv.get("stocks") or []) if s in r.columns]
-    uni = m.etfs() + chosen_stocks
-    pool = [t for t in m.stocks() if t in r.columns] if chosen_stocks else []
-    cols = m.etfs() + pool if pool else uni
-    class_of = {a.ticker: a.classe for a in m.assets}
-    caps = {a.ticker: a.plafond for a in m.assets}
     try:
         with st.spinner("Test des stratégies sur plusieurs périodes passées… (quelques secondes la première fois)"):
-            return _propose(r[cols], fees()["rf"], inv["profile"], class_of, caps, costs(),
-                            {t: v for t, v in foreign_map().items() if t in cols}, **wf(), pool=tuple(pool),
-                            final=tuple(uni))
+            return strategies(engine(), d["prix"])
     except ValueError as exc:
         st.error(f"Impossible de construire les stratégies : {exc} Retirez des actions à l'étape « Actions » "
-                   "ou changez de profil.")
+                 "ou changez de profil.")
         return None
 
 
@@ -370,11 +353,6 @@ def step_market() -> None:
     nav()
 
 
-SITUATION = [("income", "Revenus mensuels nets du foyer"), ("expenses", "Dépenses mensuelles du foyer"),
-             ("commitments", "Crédits et engagements mensuels"),
-             ("reserve", "Épargne de précaution gardée de côté (hors ce placement)"),
-             ("need_before", "Argent dont vous aurez besoin avant l'horizon"),
-             ("goal", "Objectif à atteindre (montant)")]
 
 
 def situation_form() -> None:
@@ -392,9 +370,7 @@ def situation_form() -> None:
 
 
 def capacity():
-    return assess_capacity(income=inv.get("income"), expenses=inv.get("expenses"), commitments=inv.get("commitments"),
-                           emergency=inv.get("reserve"), need_before=inv.get("need_before"),
-                           initial=float(inv.get("initial", 0) or 0), monthly=float(inv.get("monthly", 0) or 0))
+    return engine().capacity()
 
 
 def _init(widget_key: str, value) -> None:
@@ -606,7 +582,7 @@ def step_stocks() -> None:
     takeaway(f"{m.asset(best).nom} a la meilleure note ({sc.loc[best, 'Note /100']:.0f}/100), surtout pour "
              f"« {strong.lower()} ».")
     exp = st.expander("📊 Détail des notes")
-    exp.caption(f"Données : cours Yahoo Finance convertis en {ccy()}, du {a['debut']:%d/%m/%Y} au "
+    exp.caption(f"Données : {sources_text(data(), st.session_state.get('demo'))}, cours convertis en {ccy()}, du {a['debut']:%d/%m/%Y} au "
                 f"{a['fin']:%d/%m/%Y} ({a['observations']} séances) ; PER : Yahoo Finance, dernière valeur.")
     w = CRITERIA_WEIGHTS[prof]
     exp.markdown("**Sous-notes par critère** (chacune = moyenne d'une note relative et d'une note absolue)")
@@ -760,43 +736,9 @@ def step_strategies() -> None:
 
 
 def results_numbers():
-    """Calculs partagés par les étapes Résultats, Risques et Décision. Frais d'achat et de change
-    appliqués de la même façon que dans les tests des stratégies."""
-    pr, s = chosen()
-    d = data()
-    if s is None or d is None:
-        return None
-    f = fees()
-    m = market()
-    w = s.poids[s.poids > 1e-4]
-    w = w / w.sum()
-    prices = d["prix"].iloc[-1]
-    amount = inv["initial"]
-    foreign = float(sum(w[t] for t in w.index if m.asset(t).devise != ccy()))
-    entry = f["achat"] + f["change"] * foreign          # frais d'entrée effectifs par versement
-    fee_line = pd.Series({t: entry_cost(m.asset(t), m, ccy(), f) for t in w.index})   # achat + change par ligne
-    alloc = (allocate(amount, w, prices, fee_line, float(inv.get("fee_fixed", 0.0)), bool(inv.get("fractional")),
-                      single_limit=SINGLE_LIMIT) if amount > 0 else None)
-    if alloc is not None:
-        alloc.attrs.update(date_prix=d["prix"].index[-1], source="Yahoo Finance" if not st.session_state.get("demo")
-                           else "données fictives (démo)")
-    r_hist = buy_and_hold_returns(d["prix"].pct_change().dropna()[w.index], w)
-    args = dict(initial=amount, monthly=inv["monthly"], years=inv["horizon"], fee_buy=entry,
-                fee_annual=f["annuels"], inflation=m.inflation)
-    pj = project(mu=s.rendement_attendu, sigma=s.volatilite, **args)
-    gross = project(mu=s.rendement_attendu, sigma=s.volatilite, **{**args, "fee_buy": 0.0, "fee_annual": 0.0})
-    try:
-        pb = bootstrap_project(r_hist, mu=s.rendement_attendu, **args)
-    except ValueError:
-        pb = None
-    fx = {}
-    if foreign > 0:
-        for src, rate in d["taux"].items():
-            share = float(sum(w[t] for t in w.index if m.asset(t).devise == src))
-            if share > 0 and len(rate) > 300:
-                fx[src] = (share, rate, fx_effect(rate, share, max(amount, 1000 * scale() / 10)))
-    return {"pr": pr, "s": s, "w": w, "alloc": alloc, "foreign": foreign, "entry": entry, "pj": pj, "pb": pb,
-            "gross": gross, "r": r_hist, "d": d, "f": f, "fx": fx}
+    """Calculs partagés par les étapes Résultats, Risques et Décision (moteur commun au parcours simple)."""
+    pr, d = proposal(), data()
+    return None if pr is None or d is None else engine().results(pr, d)
 
 
 def fan(pj, color: str, name: str, animate: bool) -> go.Figure:
@@ -876,17 +818,11 @@ def show_purchase_plan(alloc: pd.DataFrame, box) -> None:
 
 
 def concentration(w: pd.Series) -> list[dict]:
-    m = market()
-    return concentration_alerts(w.to_dict(), {t: m.asset(t).nom for t in w.index})
+    return engine().concentration(w)
 
 
 def concentration_text(a: dict) -> str:
-    if a["type"] == "action":
-        return (f"**{a['nom']}** représente **{pct(a['poids'], 0)}** de votre portefeuille (repère : pas plus de "
-                f"{pct(a['limite'], 0)} sur une seule action). Si cette entreprise a un problème, tout votre plan "
-                "en souffre.")
-    return (f"Le secteur **{a['nom']}** pèse **{pct(a['poids'], 0)}** via {', '.join(a['actions'])} (repère : pas plus "
-            f"de {pct(a['limite'], 0)} sur un secteur). Ces actions ont tendance à baisser en même temps.")
+    return engine().concentration_text(a)
 
 
 def show_concentration(w: pd.Series) -> None:
@@ -1109,121 +1045,11 @@ def step_risks() -> None:
 
 
 def suitability(res: dict):
-    """Contrôle de compatibilité du plan calculé (moteur indépendant, sans les cases cochées)."""
-    m, p = market(), PROFILES[inv["profile"]]
-    rk = risk_report(res["r"], max(inv["initial"], 1))
-    acc_map = {SIMULATION: "simulation", TO_CHECK: "a_verifier", MODEL: "a_verifier"}
-    alloc = res["alloc"]
-    zero = (float(alloc.loc[alloc["Nombre de titres"] == 0, "Poids cible"].sum()) if alloc is not None else None)
-    real = (alloc["Poids réel investi"].to_dict() if alloc is not None else None)
-    cap = capacity()
-    em = "oui" if cap.precaution_ok else "non" if cap.precaution_ok is False else inv.get("emergency")
-    loss = ACCEPTED_LOSS[inv["answers"]["perte"]] if "perte" in inv.get("answers", {}) else None
-    last = res["d"]["prix"].index[-1]
-    return assess(profile=p, horizon=inv["horizon"], accepted_loss=loss, initial=inv["initial"],
-                  liquidity_need=inv.get("need_before"),
-                  emergency_ok=None if em is None else em == "oui",
-                  weights=res["w"].to_dict(), class_of={a.ticker: a.classe for a in m.assets},
-                  caps={a.ticker: a.plafond for a in m.assets}, volatility=res["s"].volatilite,
-                  hist_drawdown=rk["drawdown"], entry_fee=res["entry"], annual_fee=res["f"]["annuels"],
-                  access={t: acc_map.get(status(t)[0], "disponible") for t in res["w"].index},
-                  sectors=SECTORS, real_weights=real, zero_share_weight=zero,
-                  data_age_days=None if st.session_state.get("demo") else (pd.Timestamp.today().normalize() - last).days)
+    return engine().suitability(res)
 
 
 def build_plan(res: dict) -> dict:
-    m, p, c, f = market(), PROFILES[inv["profile"]], ccy(), res["f"]
-    s, pj, pb, alloc, pr = res["s"], res["pj"], res["pb"], res["alloc"], res["pr"]
-    rk = risk_report(res["r"], max(inv["initial"], 1))
-    h = inv["horizon"]
-    comfort_ok = inv.get("comfort") == "oui"
-    suit = suitability(res)
-    if suit.statut == INCOMPATIBLE:
-        decision = ("Ne pas investir selon ce plan : au moins une contrainte essentielle n'est pas respectée. "
-                    "Plan enregistrable uniquement comme simulation à revoir.")
-    elif comfort_ok and suit.statut == COMPATIBLE:
-        decision = (f"Investir {money(inv['initial'], c)} selon la stratégie {NAMES[s.cle]}, puis "
-                    f"{money(inv['monthly'], c)} par mois pendant {h} ans.")
-    elif not comfort_ok:
-        decision = "Reporter l'investissement : le niveau de risque ne vous convient pas. Réduisez le risque avant d'investir."
-    else:
-        decision = (f"Plan {suit.libelle.lower()} : vérifier les points signalés avant d'investir "
-                    f"{money(inv['initial'], c)} selon la stratégie {NAMES[s.cle]}.")
-    allocation = []
-    for t in res["w"].index:
-        a = m.asset(t)
-        allocation.append({"ticker": t, "nom": a.nom, "classe": CLASSES[a.classe], "poids": float(res["w"][t]),
-                           "montant": float(inv["initial"] * res["w"][t]), "statut": status(t)[0],
-                           "titres": (float(alloc.loc[t, "Nombre de titres"]) if alloc.attrs.get("fractionnaire")
-                                      else int(alloc.loc[t, "Nombre de titres"])) if alloc is not None else 0,
-                           "prix": float(alloc.loc[t, "Prix d'un titre"]) if alloc is not None and pd.notna(alloc.loc[t, "Prix d'un titre"]) else None,
-                           "total": float(alloc.loc[t, "Montant total"]) if alloc is not None else 0.0,
-                           "frais": float(alloc.loc[t, "Frais d'achat"]) if alloc is not None else 0.0})
-    reliquat = alloc.attrs["liquidites"] if alloc is not None else 0.0
-    sim = [x["ticker"] for x in allocation if x["statut"] == SIMULATION]
-    rn = pj.resume.loc[h]
-    sy = pr.synthese.loc[s.cle]
-    choix = (f"Stratégie dominante sur {pr.n_fenetres} périodes testées : {NAMES[pr.recommandee]}" if pr.recommandee
-             else f"Aucune stratégie ne domine sur {pr.n_fenetres} périodes testées : plusieurs options présentées")
-    proj = [{"horizon": int(hh), "verse": float(r_["Total versé"]), "p10": float(r_["Pessimiste (10 %)"]),
-             "p50": float(r_["Médian"]), "p90": float(r_["Optimiste (90 %)"])} for hh, r_ in pj.resume.iterrows()]
-    fx_lines = [f"Change {src}/{c} : une baisse de 10 % du {src} réduirait le portefeuille d'environ "
-                f"{pct(0.10 * share, 1)} ({pct(share, 0)} exposés)" for src, (share, _, _) in res["fx"].items()]
-    risques = [f"Pire baisse historique de ce portefeuille : {pct(rk['drawdown'])} ({money(rk['perte_drawdown'], c)})",
-               f"Un mois sur 20 fait pire que {pct(rk['var_mois'])}",
-               f"Cas défavorable des tests (1 période sur 10) : {pct(sy['rendement_defavorable'])} par an",
-               *fx_lines, *m.risques[:2], "Les rendements passés ne garantissent pas les rendements futurs."]
-    if sim:
-        risques.insert(0, f"Accès non confirmé (simulation) pour : {', '.join(sim)}")
-    hyp = [f"Rendement espéré modéré : {pct(s.rendement_attendu)} par an ; volatilité : {pct(s.volatilite)}",
-           f"{choix} (en tête {pct(sy['en_tete'], 0)} du temps, rendement médian {pct(sy['rendement_median'])})",
-           f"Taux sans risque : {pct(f['rf'], 2)} ; inflation : {pct(m.inflation)}",
-           f"Prix et cours de change Yahoo Finance au {res['d']['prix'].index[-1]:%d/%m/%Y}",
-           "Impôts non simulés ; nombre entier de parts achetées"]
-    if pb is not None:
-        rb = pb.resume.loc[h]
-        hyp.insert(1, f"À {h} ans, scénario défavorable : {money(rn['Pessimiste (10 %)'], c)} (loi normale) et "
-                      f"{money(rb['Pessimiste (10 %)'], c)} (rééchantillonnage historique)")
-    total = rn["Total versé"]
-    resume = {"total_verse": float(total), "frais": float(rn["Frais payés (médian)"]),
-              "defavorable": float(rn["Pessimiste (10 %)"]), "median": float(rn["Médian"]),
-              "favorable": float(rn["Optimiste (90 %)"]), "sous_verse": float(rn["Probabilité de finir sous le total versé"]),
-              "risques": [f"Une forte baisse est possible : jusqu'à {money(rk['perte_drawdown'], c)} sur "
-                          f"{money(max(inv['initial'], 1), c)} dans le passé de ce portefeuille",
-                          f"{pct(rn['Probabilité de finir sous le total versé'], 0)} de risque de finir sous le total "
-                          f"versé après {h} ans",
-                          (fx_lines[0] if fx_lines else "Les rendements passés ne garantissent pas l'avenir")]}
-    fi = fee_impact(res["gross"].resume.loc[h, "Médian"], rn["Médian"], rn["Total versé"])
-    resume["risques"].append(f"Les frais réduisent le résultat médian de {money(fi['ecart'], c)} "
-                             f"({money(fi['sans_frais'], c)} sans frais, {money(fi['avec_frais'], c)} avec frais)")
-    resume["risques"] += [concentration_text(a).replace("**", "") for a in concentration(res["w"])]
-    return {
-        "resume": resume, "demo": bool(st.session_state.get("demo")),
-        "date": datetime.now().strftime("%d/%m/%Y %H:%M"), "investisseur": st.session_state.get("user_name", "Invité"),
-        "marche": m.nom, "marche_code": m.code, "devise": c, "profil": p.nom, "profil_cle": p.cle,
-        "score": float(inv.get("score", 0)), "score_max": MAX_POINTS, "profil_desc": p.description, "horizon": h,
-        "initial": float(inv["initial"]), "mensuel": float(inv["monthly"]), "strategie": NAMES[s.cle],
-        "strategie_cle": s.cle, "methode": METHODS[s.cle], "decision": decision, "recommandee": pr.recommandee,
-        "options": list(pr.options), "simulation": sim, "compatibilite": suit.to_dict(), "version": 1,
-        "objectif_montant": inv.get("goal"), "situation": {k: inv.get(k) for k, _ in SITUATION},
-        "poids": {t: float(v) for t, v in res["w"].items()}, "mu": s.rendement_attendu, "sigma": s.volatilite,
-        "allocation": allocation, "reliquat": float(reliquat),
-        "frais_num": {**{k: float(v) for k, v in f.items()}, "entree": float(res["entry"])},
-        "perte_acceptee": float(ACCEPTED_LOSS[inv["answers"]["perte"]] if "perte" in inv.get("answers", {})
-                                else p.perte_max),
-        "inflation": m.inflation, "date_prix": f"{res['d']['prix'].index[-1]:%Y-%m-%d}",
-        "frais": [f"Frais d'achat : {pct(f['achat'], 2)} de chaque versement",
-                  f"Conversion de devise : {pct(f['change'], 2)} sur la part en devise étrangère ({pct(res['foreign'], 0)})",
-                  f"Frais annuels : {pct(f['annuels'], 2)} par an",
-                  f"Total estimé sur {h} ans (médian) : {money(rn['Frais payés (médian)'], c)} pour "
-                  f"{money(rn['Total versé'], c)} versés"],
-        "projection": proj,
-        "risques": risques, "hypotheses": hyp,
-        "suivi": [f"Verser {money(inv['monthly'], c)} chaque mois, selon la même répartition",
-                  "Rééquilibrer une fois par an, ou dès qu'un placement s'écarte de plus de 5 points de sa part cible",
-                  "Refaire le questionnaire de profil en cas de changement de situation (revenus, projet, âge)",
-                  "Suivre le plan dans la page « Mon portefeuille »"],
-    }
+    return engine().build_plan(res)
 
 
 def step_decision() -> None:
@@ -1311,7 +1137,7 @@ def step_decision() -> None:
     if user:
         if b2.button("💾 Enregistrer mon plan pour le suivi", width="stretch", disabled=not ready):
             acc.Accounts().save_plan(user, plan)
-            st.success(f"Plan enregistré avec le statut « {comp['libelle']} ». Retrouvez-le dans « Mon portefeuille ».")
+            st.success(f"Plan enregistré avec le statut « {comp['libelle']} ». Retrouvez-le sur l'accueil.")
     else:
         b2.caption("Créez un compte pour enregistrer le plan.")
     st.divider()
@@ -1335,7 +1161,7 @@ def step_decision() -> None:
 # --------------------------------------------------------------------------- #
 # Affichage
 # --------------------------------------------------------------------------- #
-page_header("Mon parcours", "3 étapes : mon profil, mes placements, ma synthèse.", "1 · Mon profil")
+page_header("Analyse détaillée", "Les mêmes calculs que « Mon plan », avec tous les réglages.")
 demo_banner()
 if st.session_state.pop("resumed", None):
     st.toast("Parcours repris là où vous l'aviez laissé.", icon="💾")

@@ -2,7 +2,7 @@
 **Smart Portfolio Optimization & Risk Analytics** — projet de Finance quantitative avancée, EMSI.
 
 Application web interactive (Streamlit) d'optimisation de portefeuille selon le modèle de
-Harry Markowitz (1952), alimentée par des données réelles Yahoo Finance, avec une validation
+Harry Markowitz (1952), alimentée par des données de marché réelles, avec une validation
 hors échantillon rigoureuse.
 
 ---
@@ -42,6 +42,47 @@ python -m pytest -q tests
 
 ---
 
+## Version 14 : simple à l'écran, solide derrière
+**Interface.** Quatre entrées : *Accueil*, *Mon plan*, *Placements*, *Mon compte*. Huit questions, une par écran, sans
+inscription, puis une seule page de résultat : ce que l'on peut gagner, perdre, et où placer l'argent. Si le plan peut
+baisser plus que ce que l'investisseur accepte, l'application passe à une version plus prudente et l'explique
+(`core/investor/simple_plan.py`). Tout le reste est rangé dans *Plus d'outils*.
+
+**Backend** (`backend/`, SQLAlchemy). Chaque action est enregistrée en base, ligne par ligne, dans une transaction :
+
+| Service | Contenu |
+|---|---|
+| `auth.py` | PBKDF2 (600 000 itérations), blocage après 5 échecs en 15 minutes, sessions de 14 jours révocables, changement de mot de passe, suppression du compte |
+| `store.py` | Plans et versions, achats réels, favoris, questionnaire en cours, simulations, alertes, avis anonymes, journal, export des données |
+| `jobs.py` | Vérification quotidienne des alertes, à la première visite du jour (si l'envoi d'e-mails est configuré) |
+| `db.py`, `schema.py` | PostgreSQL si `DATABASE_URL` est défini, sinon fichier SQLite ; schéma versionné. Si PostgreSQL est injoignable, un message s'affiche : jamais de repli silencieux |
+
+**Données** (`core/market_gateway.py`). Pour chaque série, la première source qui répond est utilisée et affichée :
+
+| Donnée | Ordre des sources |
+|---|---|
+| Cours des fonds et actions | Tiingo → Twelve Data → Yahoo Finance |
+| Change | Bank Al-Maghrib (dirham) ou BCE, via Frankfurter, sans clé → Yahoo Finance |
+
+Le 22/12/2026, l'EUR/MAD valait 11,057 selon Bank Al-Maghrib et 10,749 selon Yahoo, un écart d'environ 3 % présent
+depuis 2015. Les montants en dirhams utilisent maintenant le cours officiel. Actualités et PER viennent encore de Yahoo.
+
+### Configurer le site en ligne
+Dans Streamlit Cloud : *App settings → Secrets*. Tout est facultatif, mais **sans `DATABASE_URL`, les comptes sont perdus
+quand le site redémarre**.
+
+```toml
+DATABASE_URL = "postgresql://…"      # base PostgreSQL (ex. Neon ou Supabase)
+TIINGO_API_KEY = "…"                 # cours des fonds et actions
+TWELVE_DATA_API_KEY = "…"            # secours
+QI_SMTP_HOST = "gmail"               # e-mails d'alerte
+QI_SMTP_USER = "…"
+QI_SMTP_PASSWORD = "…"
+```
+Ne mettez jamais ces valeurs dans le code ni sur GitHub.
+
+---
+
 ## Version 13 : ce qui a changé
 Détail complet : [`docs/V13_JOURNAL.md`](docs/V13_JOURNAL.md). Guide pas à pas : [`docs/GUIDE_UTILISATEUR.md`](docs/GUIDE_UTILISATEUR.md).
 
@@ -66,7 +107,8 @@ Détail complet : [`docs/V13_JOURNAL.md`](docs/V13_JOURNAL.md). Guide pas à pas
 - Les règles d'accès (contrôle des changes, comptes titres) sont des **notes à vérifier** auprès d'une banque, pas un avis juridique.
 - Projections fondées sur l'historique : ce ne sont ni des promesses ni des plafonds de perte.
 - Aucun ordre réel n'est passé ; le plan d'achat est une simulation.
-- SQLite convient à un usage local ou de démonstration (pas de serveur multi-utilisateur, pas de fournisseur d'identité).
+- Sans PostgreSQL, le fichier SQLite convient à un usage local ou de démonstration.
+- Le cookie « Rester connecté » est écrit par la page (Streamlit ne sait pas poser de cookie `HttpOnly`) ; il est révoqué à la déconnexion.
 
 ---
 
@@ -118,14 +160,12 @@ et l'allocation actuelle (alerte au-delà de 5 points, montants à acheter ou ve
 graphiques sont animés (tracé des courbes, barres, anneaux).
 
 **Données et précautions.** Tous les cours sont convertis dans la devise de l'investisseur ; USD → MAD passe par
-le cours croisé EUR/MAD ÷ EUR/USD (la série USDMAD=X de Yahoo contient des pics erronés), avec un filtre des
-pics isolés. Les actions de la Bourse de Casablanca ne sont pas diffusées de façon fiable par Yahoo Finance ;
+le cours croisé EUR/MAD ÷ EUR/USD ; les cours de Yahoo, s'ils servent de secours, sont filtrés de leurs pics erronés. Les actions de la Bourse de Casablanca ne sont pas diffusées de façon fiable par Yahoo Finance ;
 le mode Maroc propose donc un **placement monétaire en dirhams** (hypothèse : rendement = taux directeur, sans
 risque de change). Comptes locaux de démonstration (`data/users/`, exclu de Git) ; mots de passe chiffrés par
 PBKDF2-HMAC-SHA256. **Aucun ordre réel n'est passé ; ce n'est pas un conseil en investissement agréé.**
 
 Ces pages d'origine ne sont plus affichées dans le menu de l'investisseur, pour garder une interface simple. Leur code (`views/`, `core/`) et leurs tests sont conservés.
-Les pages d'origine restent disponibles dans le menu « Analyse avancée (Markowitz) ».
 
 | Groupe | Page | Contenu |
 |---|---|---|
@@ -216,11 +256,12 @@ QuantInvest_Pro/
 │   ├── capm.py            Bêta, alpha, statistiques descriptives
 │   ├── verdict.py         Synthèse en une phrase
 │   └── reporting.py       Exports CSV (format long) et Excel
+├── backend/               Base de données, comptes, sessions, enregistrements, tâches
 ├── components/            Interface : thème, menu, KPI, graphiques, formats français, cache
 ├── core/investor/         Parcours investisseur : marchés, profil, stratégies, projection, comptes, fiche
 ├── views/                 Les pages (affichage uniquement) ; views/investor/ : connexion, parcours, suivi
 ├── assets/                Feuille de style, logo
-└── tests/                 215 tests (pytest)
+└── tests/                 tests automatiques (pytest)
 ```
 
 ---
@@ -270,7 +311,7 @@ export QI_SMTP_USER=votre.adresse@gmail.com
 export QI_SMTP_PASSWORD='mot de passe d application'
 ```
 
-**3. Activer les alertes** : dans l'application, *Mon suivi* → *Me prévenir par e-mail* (adresse + interrupteur),
+**3. Activer les alertes** : dans l'application, *Mon compte* → *Alertes par e-mail* (adresse + interrupteur),
 puis « Envoyer un e-mail de test ». Lancez `streamlit run app.py` dans le même terminal que les `export`.
 
 **4. Lancer la surveillance** dans un second terminal (avec les mêmes `export`) :
@@ -280,5 +321,5 @@ python scripts/alert_watcher.py
 ```
 
 Elle vérifie tous les plans **toutes les 60 secondes** et relit les cours toutes les 5 minutes
-(`--refresh 1` pour chaque minute, au risque d'être limité par Yahoo Finance). Autres options :
+(`--refresh 1` pour chaque minute, au risque d'épuiser le quota gratuit des sources). Autres options :
 `--once` (une vérification, pour `cron`) et `--test adresse@exemple.com` (e-mail de test).

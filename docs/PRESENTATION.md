@@ -26,7 +26,7 @@ depuis sa banque. Les décisions se prennent alors à l'instinct, ou ne se prenn
 - **Risques et coûts concrets** : alerte de concentration, perte en dirhams si baisse de 10/20/30 %, résultat avant/après frais.
 - **Honnêteté des tests** : si une simple répartition à parts égales fait mieux, l'application l'affiche.
 - **Qualité des données visible** : date de mise à jour, période observée, statut.
-- **Fiabilité** : 157 tests automatiques relancés à chaque modification (GitHub Actions).
+- **Fiabilité** : plus de 280 tests automatiques relancés à chaque modification (GitHub Actions).
 
 ## 4. Limites
 
@@ -39,21 +39,19 @@ depuis sa banque. Les décisions se prennent alors à l'instinct, ou ne se prenn
 
 | | |
 |---|---|
-| ![Tableau de bord](captures/0_tableau-de-bord.png) | ![Marchés](captures/8_marches.png) |
-| ![Accueil](captures/1_accueil.png) | ![Démonstration guidée](captures/2_demonstration-guidee.png) |
-| ![Profil](captures/3_profil.png) | ![Stratégies](captures/4_strategies.png) |
-| ![Résumé de décision](captures/5_resume-de-decision.png) | ![Risques](captures/6_risques.png) |
-| ![Décision](captures/7_decision.png) | |
+| ![Accueil](captures/1_accueil.png) | ![Questions](captures/2_questions.png) |
+| ![Résultat](captures/3_resultat.png) | ![Mon espace](captures/4_mon-espace.png) |
+| ![Placements](captures/5_placements.png) | ![Plus d'outils](captures/6_plus-d-outils.png) |
+| ![Simulateur](captures/7_simulateur.png) | |
 
 ## 6. Démonstration guidée en 2 minutes (soutenance)
 
-Lancer l'application, puis utiliser le **mode démo** (données fictives, aucune connexion requise).
+Lancer l'application. Sans Internet : *Mon compte → Utiliser des données fictives*.
 
 | Temps | Écran | Ce qu'on montre | Phrase clé |
 |---|---|---|---|
-| 0:00 – 0:15 | Accueil | Les deux parcours : Découvrir et Construire mon plan | « On peut découvrir sans compte. » |
-| 0:15 – 0:35 | Questions (mode démo) | Une question par écran, « Je ne sais pas » | « Pas de jargon, une réponse prudente si on hésite. » |
-| 0:35 – 0:50 | Votre profil | Profil et fiche « À retenir » | « Le profil est expliqué, pas imposé. » |
-| 0:50 – 1:15 | Stratégies | Tests décalés, repères parts égales et sans risque | « On compare honnêtement à des repères simples. » |
-| 1:15 – 1:40 | Résultats | Résumé de décision, statut des données, détails repliés | « L'essentiel en 5 chiffres ; le reste s'ouvre au besoin. » |
-| 1:40 – 2:00 | Décision | Plan en une page, fiche téléchargée | « La décision reste à l'investisseur. » |
+| 0:00 – 0:15 | Accueil | Un bouton, un exemple chiffré | « On commence sans compte. » |
+| 0:15 – 0:50 | Mon plan | 8 questions, une par écran | « Pas de jargon, et les pertes sont montrées en dirhams. » |
+| 0:50 – 1:20 | Résultat | Trois issues, répartition, risque à accepter | « On montre ce qu'on peut perdre avant de proposer. » |
+| 1:20 – 1:35 | Non, moins de risque | Le plan se recalcule | « Le plan s'adapte à la personne, pas l'inverse. » |
+| 1:35 – 2:00 | Simulateur, 3 cas | Prudent, modéré, dynamique côte à côte | « La décision reste à l'investisseur. » |

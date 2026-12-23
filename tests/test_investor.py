@@ -395,7 +395,7 @@ def test_draft_autosave_roundtrip(tmp_path):
 
 def test_feedback_is_anonymous_and_counted(tmp_path):
     from core.investor.feedback import difficult_screens, load_feedback, save_feedback
-    f = tmp_path / "fb.jsonl"
+    f = tmp_path
     save_feedback(4, ["Stratégies"], "  clair  ", f)
     save_feedback(2, ["Stratégies", "Résultats"], "", f)
     rows = load_feedback(f)
@@ -506,7 +506,7 @@ def test_plan_alerts_drift_and_loss():
 
 def test_alert_log_sends_once_and_again_after_reset(tmp_path):
     from core.investor.notify import AlertLog
-    log, a = AlertLog(tmp_path / "s.json"), [{"id": "perte"}]
+    log, a = AlertLog(tmp_path), [{"id": "perte"}]
     assert log.new_alerts("k", a) == a
     log.record("k", a)
     assert log.new_alerts("k", a) == []          # pas de doublon la minute suivante
@@ -527,7 +527,7 @@ def test_watcher_cycle_sends_one_email(tmp_path, monkeypatch):
     sent = []
     monkeypatch.setattr(w, "load_prices", lambda *a: _alert_prices(60))
     monkeypatch.setattr(w, "send_email", lambda to, subj, body: sent.append((to, subj, body)))
-    log = AlertLog(tmp_path / "sent.json")
+    log = AlertLog(tmp_path)
     assert w.check_once(log=log, accounts=acc) == 1
     assert sent[0][0] == "salma@exemple.com" and "Salma" in sent[0][2]
     assert w.check_once(log=log, accounts=acc) == 0   # même situation : pas de second e-mail
@@ -617,3 +617,11 @@ def test_trim_incomplete_drops_stale_last_session():
     assert trim_incomplete(conv, nat).index[-1] == idx[3]
     assert len(trim_incomplete(conv, None)) == 5
     assert len(trim_incomplete(conv.iloc[:4], nat)) == 4
+
+
+def test_official_rates_keep_real_moves_while_yahoo_spikes_are_removed():
+    idx = pd.bdate_range("2015-01-19", periods=7)
+    q = pd.DataFrame({"EURUSD=X": [1.16, 1.158, 1.159, 1.162, 1.12, 1.124, 1.131]}, index=idx)
+    legs = (("EURUSD=X", 1),)
+    assert fx_rate(legs, q, frozenset({"EURUSD=X"})).iloc[4] == pytest.approx(1.12)
+    assert fx_rate(legs, q).iloc[4] == pytest.approx(1.162)

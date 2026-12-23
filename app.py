@@ -6,18 +6,21 @@ Lancement :  streamlit run app.py
 Rôle de ce fichier :
   1. configurer la page et appliquer le thème (CSS + template Plotly) ;
   2. initialiser l'état de session (paramètres utilisateur, statut des données) ;
-  3. page de connexion tant que l'investisseur n'est pas connecté ;
-  4. déclarer les pages de l'espace investisseur avec st.navigation
-     (menu natif masqué) et afficher la sidebar personnalisée ;
+  3. reprendre la session du navigateur, sinon afficher l'accueil public ;
+  4. déclarer les pages (4 entrées de menu, le reste dans « Plus d'outils ») ;
   5. exécuter la page sélectionnée.
 """
 from __future__ import annotations
 
 import streamlit as st
 
-from components.sidebar import render_sidebar
+from backend.db import BackendUnavailable
+from backend.jobs import start_daily_alerts
+from components.session import render_cookie, restore
+from components.sidebar import render_nav
 from components.theme import apply_theme
 from config import APP_NAME, LOGO_PATH, AppParams
+from core.investor.accounts import Accounts
 
 st.set_page_config(
     page_title=f"{APP_NAME} · Aide à la décision d'investissement",
@@ -36,56 +39,45 @@ def init_state() -> None:
 
 init_state()
 
-# 1. Pas encore connecté : seule la page d'accueil (connexion) est accessible
-if not st.session_state.get("authenticated"):
-    # Les adresses des pages connectées (ex. après un rechargement, qui ferme la session) mènent à l'accueil
-    # au lieu d'un message « Page not found ».
-    private = ["dashboard", "journey", "follow", "markets_page", "news_page", "example", "glossary", "method",
-               "simulator", "portfolio", "explorer", "compare", "decision_help"]
-    st.navigation([st.Page("views/investor/login.py", title="Accueil", icon=":material/login:", default=True),
-                   *[st.Page("views/investor/login.py", title="Accueil", url_path=u) for u in private],
-                   st.Page("views/investor/presentation.py", title="Présentation du projet",
-                           icon=":material/slideshow:")],
-                  position="hidden").run()
+V = "views/investor/"
+HOME = st.Page(V + "home.py", title="Accueil", icon=":material/home:", default=True)
+PLAN = st.Page(V + "plan.py", title="Mon plan", icon=":material/flag:")
+MAIN = [HOME, PLAN, st.Page(V + "assets.py", title="Placements", icon=":material/category:"),
+        st.Page(V + "account.py", title="Mon compte", icon=":material/person:")]
+TOOLS = st.Page(V + "tools.py", title="Plus d'outils", icon=":material/apps:")
+# Pages avancées : rangées dans « Plus d'outils », jamais dans le menu
+ADVANCED = {"follow": "Mes plans", "portfolio": "Mes achats réels", "simulator": "Simulateur", "compare": "Comparer",
+            "journey": "Analyse détaillée", "decision_help": "Synthèse", "explorer": "Recherche avancée",
+            "dashboard": "Tableau de bord complet", "markets_page": "Marchés", "news_page": "Actualités",
+            "glossary": "Glossaire", "example": "Exemple", "method": "Méthode et calculs",
+            "presentation": "Présentation du projet"}
+
+# 1. Reconnexion automatique (cookie), sinon page d'accueil publique
+if not st.session_state.get("authenticated") and not restore():
+    if st.session_state.pop("_db_down", False):
+        st.error("Votre compte est momentanément inaccessible. Vos données enregistrées ne sont pas touchées : "
+                 "rechargez la page dans une minute.", icon=":material/cloud_off:")
+    private = ["home", "plan", "assets", "account", "tools", *(k for k in ADVANCED if k != "presentation")]
+    # Une adresse interne ouverte sans session mène à l'accueil, pas à « Page not found »
+    st.navigation([st.Page(V + "login.py", title="Accueil", default=True),
+                   *[st.Page(V + "login.py", title="Accueil", url_path=u) for u in private],
+                   st.Page(V + "presentation.py", title="Présentation du projet")], position="hidden").run()
+    render_cookie()
     st.stop()
 
-# 2. Espace investisseur uniquement (parcours guidé, suivi, actualités, glossaire)
-SECTIONS = {
-    "Accueil": [
-        st.Page("views/investor/dashboard.py", title="Tableau de bord", icon=":material/space_dashboard:",
-                default=True),
-    ],
-    "1 · Mon profil": [
-        st.Page("views/investor/journey.py", title="Mon parcours", icon=":material/explore:"),
-    ],
-    "2 · Découvrir les placements": [
-        st.Page("views/investor/explorer.py", title="Placements", icon=":material/search:"),
-        st.Page("views/investor/compare.py", title="Comparer", icon=":material/compare_arrows:"),
-    ],
-    "3 · Ma synthèse": [
-        st.Page("views/investor/decision_help.py", title="Synthèse", icon=":material/fact_check:"),
-    ],
-    "Simulation": [
-        st.Page("views/investor/simulator.py", title="Simulateur", icon=":material/tune:"),
-    ],
-    "Aide": [
-        st.Page("views/investor/example.py", title="Démonstration", icon=":material/visibility:"),
-        st.Page("views/investor/glossary.py", title="Glossaire", icon=":material/menu_book:"),
-        st.Page("views/investor/method.py", title="Méthode et calculs", icon=":material/calculate:"),
-        st.Page("views/investor/presentation.py", title="Présentation du projet", icon=":material/slideshow:"),
-    ],
-    "Pour aller plus loin": [
-        st.Page("views/investor/markets_page.py", title="Marchés", icon=":material/candlestick_chart:"),
-        st.Page("views/investor/news_page.py", title="Actualités", icon=":material/newspaper:"),
-    ],
-}
-# Suivi d'investissements existants : retiré du menu (pages conservées, accessibles par lien direct)
-HIDDEN = [st.Page("views/investor/portfolio.py", title="Portefeuille réel", icon=":material/account_balance_wallet:"),
-          st.Page("views/investor/follow.py", title="Mes plans", icon=":material/monitoring:")]
-INVEST = [pg for pages in SECTIONS.values() for pg in pages] + HIDDEN
-
-current = st.navigation(INVEST, position="hidden")
-if st.session_state.pop("landing", None) == "journey" and current.url_path != "journey":
-    st.switch_page("views/investor/journey.py")
-render_sidebar(SECTIONS)
-current.run()
+# 2. Espace investisseur : quatre entrées, le reste dans « Plus d'outils »
+extra = {k: st.Page(f"{V}{k}.py", title=t) for k, t in ADVANCED.items()}
+current = st.navigation([*MAIN, TOOLS, *extra.values()], position="hidden")
+if st.session_state.pop("landing", False):
+    user = st.session_state.get("user")
+    has_plan = bool(user and Accounts().plans(user))
+    st.switch_page(HOME if has_plan else PLAN)
+start_daily_alerts()
+render_nav(MAIN, TOOLS)
+if current.url_path in extra:
+    st.page_link(TOOLS, label="Plus d'outils", icon=":material/arrow_back:")
+try:
+    current.run()
+except BackendUnavailable as exc:
+    st.error(f"{exc} Vos données déjà enregistrées ne sont pas touchées.", icon=":material/cloud_off:")
+render_cookie()

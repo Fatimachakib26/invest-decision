@@ -7,6 +7,7 @@ import streamlit as st
 
 from components.investor_ui import disclaimer, load_market, money, page_header, pct, takeaway
 from config import COLORS
+from core.investor.accounts import Accounts
 from core.investor.cases import CASES, COMMON, profile_of
 from core.investor.markets import CLASSES, MARKETS
 from core.investor.profile import PROFILES
@@ -111,6 +112,11 @@ except ValueError as exc:
     st.stop()
 tab = out["tableau"]
 base = tab.iloc[0]
+if submitted and ss.get("user"):
+    Accounts().save_simulation(ss["user"], {"marche": code, "devise": ccy, "initial": initial, "mensuel": monthly,
+                                            "annees": int(years), "allocation": cw},
+                               {"defavorable": float(base["Défavorable (10 % des simulations font moins)"]),
+                                "median": float(base["Médian"]), "verse": float(base["Total versé"])})
 st.caption(f"Rendement retenu {pct(out['mu_net'])} par an"
            + (f" (dont change {pct(params.foreign_share * params.fx_drift, 2, True)})" if params.fx_drift else "")
            + f" · volatilité historique {pct(out['sigma'])} ({out['debut']:%Y}–{out['fin']:%Y}) · "
@@ -178,6 +184,15 @@ with st.expander("Sensibilité aux hypothèses"):
     s = out["sensibilite"].copy()
     st.dataframe(s.assign(**{c: s[c].map(lambda v, c=c: pct(v, 0) if "Probabilité" in c else money(v, ccy))
                              for c in s.columns}), width="stretch")
+if ss.get("user") and (past := Accounts().simulations(ss["user"])):
+    with st.expander("Mes dernières simulations"):
+        st.dataframe(pd.DataFrame([{
+            "Date": s["date"].strftime("%d/%m/%Y"), "Départ": money(s["params"]["initial"], s["params"]["devise"]),
+            "Par mois": money(s["params"]["mensuel"], s["params"]["devise"]), "Durée": f"{s['params']['annees']} ans",
+            "Répartition": " · ".join(f"{CLASSES[k_]} {pct(v, 0)}" for k_, v in s["params"]["allocation"].items()),
+            "Si ça se passe mal": money(s["resultat"]["defavorable"], s["params"]["devise"]),
+            "Médian": money(s["resultat"]["median"], s["params"]["devise"])} for s in past]),
+            hide_index=True, width="stretch")
 with st.expander("🎓 Les 3 cas de présentation côte à côte (Maroc · MAD)", expanded=ss.get("sim_case") in CASES):
     m_ma = MARKETS["MA"]
     rows = {}

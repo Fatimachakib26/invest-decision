@@ -1,212 +1,121 @@
-"""
-Comptes investisseurs locaux (démonstration) et plans enregistrés.
+"""Façade des comptes utilisée par les pages : chaque méthode appelle un service de `backend/`.
 
-Mots de passe : PBKDF2-HMAC-SHA256, 200 000 itérations, sel aléatoire de 16 octets
-(bibliothèque standard Python, aucun mot de passe stocké en clair).
-Stockage : base SQLite data/users/accounts.db (exclue de Git), une ligne par compte,
-écritures en transaction. Un ancien fichier users.json est migré automatiquement au
-premier accès puis renommé users.json.migre (conservé comme sauvegarde).
-Une vraie plateforme utiliserait en plus un fournisseur d'identité.
+`Accounts()` utilise la base configurée (DATABASE_URL, sinon fichier local) ;
+`Accounts(dossier)` utilise un fichier SQLite dans ce dossier (tests, scripts).
 """
 from __future__ import annotations
 
-import hashlib
-import hmac
-import json
 import re
-import secrets
-import sqlite3
-from datetime import datetime
 from pathlib import Path
 
-from config import ROOT_DIR
+import sqlalchemy as sa
 
-USERS_DIR = ROOT_DIR / "data" / "users"
-ITERATIONS = 200_000
-USERNAME_RE = re.compile(r"^[a-z0-9_.-]{3,30}$")
+from backend import auth, store
+from backend import schema as S
+from backend.db import get_db
+
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-def _hash(password: str, salt: bytes) -> str:
-    return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, ITERATIONS).hex()
-
-
 class Accounts:
-    def __init__(self, directory: Path = USERS_DIR):
-        self.dir = Path(directory)
-        self.db = self.dir / "accounts.db"
-        self.legacy = self.dir / "users.json"
+    def __init__(self, directory: Path | None = None):
+        self.db = get_db(directory)
 
-    def _connect(self) -> sqlite3.Connection:
-        self.dir.mkdir(parents=True, exist_ok=True)
-        con = sqlite3.connect(self.db, timeout=10)
-        con.execute("CREATE TABLE IF NOT EXISTS comptes (identifiant TEXT PRIMARY KEY, donnees TEXT NOT NULL, "
-                    "modifie_le TEXT NOT NULL)")
-        return con
-
-    def migrate(self) -> int:
-        """Importe users.json dans SQLite (une seule fois). Renvoie le nombre de comptes migrés."""
-        if not self.legacy.exists():
-            return 0
-        try:
-            data = json.loads(self.legacy.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return 0
-        with self._connect() as con:
-            for user, rec in data.items():
-                con.execute("INSERT OR IGNORE INTO comptes VALUES (?, ?, ?)",
-                            (user, json.dumps(rec, ensure_ascii=False, default=str), datetime.now().isoformat()))
-        self.legacy.replace(self.legacy.with_name("users.json.migre"))
-        return len(data)
-
-    def _load(self) -> dict:
-        self.migrate()
-        try:
-            con = self._connect()
-            try:
-                return {u: json.loads(d) for u, d in con.execute("SELECT identifiant, donnees FROM comptes")}
-            finally:
-                con.close()
-        except (sqlite3.Error, ValueError):
-            return {}
-
-    def _save(self, data: dict) -> None:
-        now = datetime.now().isoformat()
-        con = self._connect()
-        try:
-            with con:                                   # une seule transaction : tout ou rien
-                known = {u for (u,) in con.execute("SELECT identifiant FROM comptes")}
-                for user in known - set(data):
-                    con.execute("DELETE FROM comptes WHERE identifiant = ?", (user,))
-                for user, rec in data.items():
-                    con.execute("INSERT INTO comptes VALUES (?, ?, ?) ON CONFLICT(identifiant) DO UPDATE SET "
-                                "donnees = excluded.donnees, modifie_le = excluded.modifie_le",
-                                (user, json.dumps(rec, ensure_ascii=False, default=str), now))
-        finally:
-            con.close()
-
-    @staticmethod
-    def check_new(username: str, password: str, confirm: str) -> list[str]:
-        """Erreurs de saisie, chacune avec la façon de la corriger."""
-        errs = []
-        if not USERNAME_RE.match(username):
-            errs.append("Identifiant : 3 à 30 caractères, lettres minuscules, chiffres, « . », « _ » ou « - » "
-                        "(exemple : fatima.c).")
-        if len(password) < 8 or not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
-            errs.append("Mot de passe : au moins 8 caractères, avec au moins une lettre et un chiffre.")
-        if password != confirm:
-            errs.append("Les deux mots de passe sont différents : retapez-les à l'identique.")
-        return errs
+    # Compte et session
+    check_new = staticmethod(auth.check_new)
 
     def create(self, username: str, password: str, confirm: str, display_name: str = "") -> list[str]:
-        username = username.strip().lower()
-        errs = self.check_new(username, password, confirm)
-        data = self._load()
-        if username in data:
-            errs.append("Cet identifiant existe déjà : connectez-vous ou choisissez-en un autre.")
-        if errs:
-            return errs
-        salt = secrets.token_bytes(16)
-        data[username] = {"salt": salt.hex(), "hash": _hash(password, salt), "nom": display_name.strip() or username,
-                          "cree_le": datetime.now().isoformat(timespec="minutes"), "plans": [], "reglages": {}}
-        self._save(data)
-        return []
+        return auth.register(self.db, username, password, confirm, display_name)
+
+    def login(self, username: str, password: str) -> auth.Login:
+        return auth.login(self.db, username, password)
 
     def authenticate(self, username: str, password: str) -> bool:
-        user = self._load().get(username.strip().lower())
-        if not user:
-            hmac.compare_digest("a", "b")  # temps de réponse comparable
-            return False
-        return hmac.compare_digest(user["hash"], _hash(password, bytes.fromhex(user["salt"])))
+        return self.login(username, password).ok
+
+    def open_session(self, username: str) -> str:
+        return auth.open_session(self.db, username)
+
+    def resume_session(self, token: str | None) -> str | None:
+        return auth.resume_session(self.db, token)
+
+    def close_session(self, token: str | None) -> None:
+        auth.close_session(self.db, token)
+
+    def change_password(self, username: str, current: str, new: str, confirm: str) -> list[str]:
+        return auth.change_password(self.db, username, current, new, confirm)
+
+    def delete_account(self, username: str, password: str) -> list[str]:
+        return auth.delete_account(self.db, username, password)
 
     def display_name(self, username: str) -> str:
-        return self._load().get(username, {}).get("nom", username)
+        with self.db.read() as con:
+            return con.execute(sa.select(S.users.c.display_name).where(S.users.c.username == username)).scalar() or username
 
+    def export(self, username: str) -> dict:
+        return store.export(self.db, username)
+
+    def activity(self, username: str, limit: int = 10) -> list[dict]:
+        return store.activity(self.db, username, limit)
+
+    # Plans : désignés par plan["id"]
     def plans(self, username: str) -> list[dict]:
-        return self._load().get(username, {}).get("plans", [])
+        return store.plans(self.db, username)
 
-    def save_plan(self, username: str, plan: dict) -> None:
-        data = self._load()
-        if username not in data:
-            raise KeyError("Compte introuvable.")
-        plan = dict(plan, enregistre_le=datetime.now().isoformat(timespec="minutes"))
-        data[username]["plans"].append(plan)
-        self._save(data)
+    def save_plan(self, username: str, plan: dict) -> str:
+        return store.save_plan(self.db, username, plan)
 
-    def update_plan(self, username: str, index: int, **changes) -> None:
-        data = self._load()
-        data[username]["plans"][index].update(changes, modifie_le=datetime.now().isoformat(timespec="minutes"))
-        self._save(data)
+    def update_plan(self, username: str, ref: str | int, **changes) -> None:
+        store.update_plan(self.db, username, ref, changes)
 
-    def replace_plan(self, username: str, index: int, plan: dict) -> None:
-        """Remplace un plan par sa version recalculée (l'ancienne version reste dans plan['versions'])."""
-        data = self._load()
-        data[username]["plans"][index] = dict(plan, modifie_le=datetime.now().isoformat(timespec="minutes"))
-        self._save(data)
+    def replace_plan(self, username: str, ref: str | int, plan: dict) -> None:
+        store.replace_plan(self.db, username, ref, plan)
 
-    def delete_plan(self, username: str, index: int) -> None:
-        data = self._load()
-        del data[username]["plans"][index]
-        self._save(data)
+    def delete_plan(self, username: str, ref: str | int) -> None:
+        store.delete_plan(self.db, username, ref)
 
-    # Portefeuille réel : journal de transactions (propre à chaque compte)
+    # Portefeuille réel
     def transactions(self, username: str) -> list[dict]:
-        return list(self._load().get(username, {}).get("transactions", []))
+        return store.transactions(self.db, username)
 
-    def set_transactions(self, username: str, txs: list[dict]) -> None:
-        data = self._load()
-        if username not in data:
-            raise KeyError("Compte introuvable.")
-        data[username]["transactions"] = list(txs)
-        self._save(data)
-
-    def add_transactions(self, username: str, txs: list[dict]) -> None:
-        self.set_transactions(username, self.transactions(username) + list(txs))
+    def add_transactions(self, username: str, txs: list[dict]) -> int:
+        return store.add_transactions(self.db, username, txs)
 
     def delete_transaction(self, username: str, tx_id: str) -> None:
-        self.set_transactions(username, [t for t in self.transactions(username) if t.get("id") != tx_id])
+        store.delete_transaction(self.db, username, tx_id)
 
-    # Liste de surveillance
+    # Surveillance, brouillon, simulations
     def watchlist(self, username: str) -> list[str]:
-        return list(self._load().get(username, {}).get("surveillance", []))
+        return store.watched(self.db, username)
 
     def set_watchlist(self, username: str, items: list[str]) -> None:
-        data = self._load()
-        if username in data:
-            data[username]["surveillance"] = sorted(set(items))
-            self._save(data)
+        store.set_watched(self.db, username, items)
 
-    # Sauvegarde automatique du parcours en cours (reprise plus tard)
     def save_draft(self, username: str, draft: dict) -> None:
-        data = self._load()
-        if username not in data:
-            return
-        data[username]["brouillon"] = dict(draft, sauve_le=datetime.now().isoformat(timespec="minutes"))
-        self._save(data)
+        store.save_draft(self.db, username, draft)
 
     def draft(self, username: str) -> dict | None:
-        return self._load().get(username, {}).get("brouillon")
+        return store.draft(self.db, username)
 
     def clear_draft(self, username: str) -> None:
-        data = self._load()
-        if username in data and data[username].pop("brouillon", None) is not None:
-            self._save(data)
+        store.clear_draft(self.db, username)
+
+    def save_simulation(self, username: str, params: dict, result: dict) -> None:
+        store.save_simulation(self.db, username, params, result)
+
+    def simulations(self, username: str) -> list[dict]:
+        return store.simulations(self.db, username)
 
     # Alertes par e-mail
     def set_alerts(self, username: str, email: str, enabled: bool) -> list[str]:
         email = (email or "").strip()
         if enabled and not EMAIL_RE.match(email):
             return ["Adresse e-mail invalide."]
-        data = self._load()
-        if username not in data:
-            return ["Compte introuvable."]
-        data[username]["alertes"] = {"email": email, "actif": bool(enabled)}
-        self._save(data)
-        return []
+        return [] if store.set_alerts(self.db, username, email, enabled) else ["Compte introuvable."]
 
     def alert_settings(self, username: str) -> dict:
-        return self._load().get(username, {}).get("alertes", {"email": "", "actif": False})
+        return store.alert_settings(self.db, username)
 
     def alert_subscribers(self) -> list[tuple[str, dict]]:
         """(identifiant, données du compte) des comptes qui ont activé les alertes."""
-        return [(u, d) for u, d in self._load().items() if d.get("alertes", {}).get("actif")]
+        return store.alert_subscribers(self.db)
