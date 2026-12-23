@@ -29,7 +29,7 @@ Ce document explique les parties du code qui portent la **logique métier** de l
 L'application sépare le **calcul** de l'**affichage** :
 
 ```
-QuantInvest_Pro/
+invest-decision/
 ├── app.py                    Point d'entrée Streamlit : connexion, navigation
 ├── config.py                 Couleurs, crises historiques (CRISES), version
 ├── core/                     CALCULS (aucun appel à Streamlit, testables seuls)
