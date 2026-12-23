@@ -6,7 +6,7 @@ import streamlit as st
 from components.investor_ui import news, show_news, page_header
 from core.investor.markets import MARKETS
 
-page_header("Actualités", "Les dernières nouvelles des marchés, via Yahoo Finance.", "Marchés")
+page_header("Actualités", "Les dernières nouvelles des marchés, via Yahoo Finance.", "Pour aller plus loin")
 st.caption("Actualisées toutes les 30 minutes.")
 inv = st.session_state.get("inv", {})
 m = MARKETS[inv.get("market", "MA")]

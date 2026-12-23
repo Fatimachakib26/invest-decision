@@ -1,18 +1,45 @@
 """Simulateur : tous les paramètres modifiables, deux méthodes de projection, objectif et sensibilité."""
 from __future__ import annotations
 
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from components.investor_ui import disclaimer, load_market, money, page_header, pct, takeaway
 from config import COLORS
+from core.investor.cases import CASES, COMMON, profile_of
 from core.investor.markets import CLASSES, MARKETS
+from core.investor.profile import PROFILES
 from core.investor.simulator import SimParams, assumed_return, class_portfolio_returns, run
 
-page_header("Simulateur", "Modifiez une hypothèse : les résultats se recalculent.", "Analyse avancée")
+page_header("Simulateur", "Modifiez une hypothèse : les résultats se recalculent.", "Simulation")
 inv = st.session_state.get("inv", {})
 MKT = {"Maroc · MAD": ("MA", "MAD"), "International · USD": ("INT", "USD")}
 default = next((k for k, v in MKT.items() if v[0] == inv.get("market", "MA")), "Maroc · MAD")
+ss = st.session_state
+
+
+def _load_case() -> None:
+    """Remplit le formulaire avec un cas de présentation (mêmes montants, seul le profil change)."""
+    key = ss.get("sim_case")
+    if key not in CASES:
+        return
+    c = CASES[key]
+    ss.update(sim_mkt="Maroc · MAD", sim_init=float(COMMON["initial"]), sim_month=float(COMMON["monthly"]),
+              sim_years=COMMON["years"], sim_goal=float(COMMON["goal"]), sim_loss=int(c["loss"] * 100),
+              sim_auto=True, sim_fx=0.0, sim_withdraw=0.0, sim_wfrom=0, sim_foreign=60)
+    for cl in CLASSES:
+        ss[f"sim_w_{cl}"] = int(round(c["weights"].get(cl, 0) * 100))
+
+
+st.selectbox("🎓 Cas de présentation (facultatif)", ["—", *CASES], key="sim_case", on_change=_load_case,
+             format_func=lambda k: "Mes propres paramètres" if k == "—" else CASES[k]["titre"],
+             help="Trois cas comparables : 50 000 MAD + 1 000 MAD/mois pendant 10 ans, objectif 220 000 MAD. "
+                  "Seules les réponses sur le risque changent.")
+if ss.get("sim_case") in CASES:
+    _c = CASES[ss["sim_case"]]
+    st.info(f"**{_c['titre']}** : {_c['idee']} Profil obtenu : **{PROFILES[ss['sim_case']].nom}** "
+            f"({profile_of(ss['sim_case']).points}/24 points).", icon="🎓")
 code, ccy = MKT[st.segmented_control("Marché", list(MKT), default=default, key="sim_mkt") or default]
 m = MARKETS[code]
 k = 1 if ccy == "MAD" else 0.1
@@ -25,33 +52,40 @@ present = [c for c in CLASSES if any(class_of.get(t) == c for t in d["prix"].col
 with st.form("sim"):
     st.markdown("**Montants et objectif**")
     c1, c2, c3, c4 = st.columns(4)
-    initial = c1.number_input(f"Investissement initial ({ccy})", 0.0, value=float(inv.get("initial") or 50_000 * k),
-                              step=1000.0 * k, format="%.0f")
-    monthly = c2.number_input(f"Versement mensuel ({ccy})", 0.0, value=float(inv.get("monthly") or 1_000 * k),
-                              step=100.0 * k, format="%.0f")
-    years = c3.number_input("Horizon (années)", 1, 40, int(inv.get("horizon") or 10))
-    goal = c4.number_input(f"Objectif ({ccy}, 0 = aucun)", 0.0, value=float(inv.get("goal") or 0.0), step=10_000.0 * k,
-                           format="%.0f")
+    ss.setdefault("sim_init", float(inv.get("initial") or 50_000 * k))
+    ss.setdefault("sim_month", float(inv.get("monthly") or 1_000 * k))
+    ss.setdefault("sim_years", int(inv.get("horizon") or 10))
+    ss.setdefault("sim_goal", float(inv.get("goal") or 0.0))
+    initial = c1.number_input(f"Investissement initial ({ccy})", 0.0, step=1000.0 * k, format="%.0f", key="sim_init")
+    monthly = c2.number_input(f"Versement mensuel ({ccy})", 0.0, step=100.0 * k, format="%.0f", key="sim_month")
+    years = c3.number_input("Horizon (années)", 1, 40, key="sim_years")
+    goal = c4.number_input(f"Objectif ({ccy}, 0 = aucun)", 0.0, step=10_000.0 * k, format="%.0f", key="sim_goal")
     st.markdown("**Allocation par classe (%)**")
     cols = st.columns(len(present))
     defaults = {"actions": 50, "obligations": 40, "or": 5, "immobilier": 0, "monetaire": 5}
-    alloc = {c: col.number_input(CLASSES[c], 0, 100, defaults.get(c, 0), step=5, key=f"sim_w_{c}")
-             for c, col in zip(present, cols)}
+    for c in present:
+        ss.setdefault(f"sim_w_{c}", defaults.get(c, 0))
+    alloc = {c: col.number_input(CLASSES[c], 0, 100, step=5, key=f"sim_w_{c}") for c, col in zip(present, cols)}
     st.markdown("**Hypothèses**")
     h1, h2, h3, h4 = st.columns(4)
-    auto_mu = h1.toggle("Rendement déduit des classes", value=True,
-                        help="Rendement de long terme prudent par classe (voir « Nos calculs »).")
+    auto_mu = h1.toggle("Rendement déduit des classes", value=True, key="sim_auto",
+                        help="Rendement de long terme prudent par classe (voir « Méthode et calculs »).")
     mu_in = h1.number_input("Rendement annuel hypothétique (%)", -10.0, 20.0, 5.0, step=0.5, disabled=auto_mu)
     infl = h2.number_input("Inflation (%)", 0.0, 20.0, round(m.inflation * 100, 2), step=0.1)
-    loss = h2.number_input("Perte acceptable (%)", 0, 100, 15, step=5)
+    ss.setdefault("sim_loss", 15)
+    loss = h2.number_input("Perte acceptable (%)", 0, 100, step=5, key="sim_loss")
     fee_e = h3.number_input("Frais d'entrée (%)", 0.0, 10.0, round(m.frais_achat * 100, 2), step=0.1)
     fee_a = h3.number_input("Frais annuels (%)", 0.0, 5.0, round(m.frais_annuels * 100, 2), step=0.1)
-    foreign = h4.number_input("Part en devise étrangère (%)", 0, 100, 60 if code == "MA" else 0, step=5)
-    fx = h4.number_input("Évolution annuelle de cette devise (%)", -10.0, 10.0, 0.0, step=0.5,
+    ss.setdefault("sim_foreign", 60 if code == "MA" else 0)
+    ss.setdefault("sim_fx", 0.0)
+    foreign = h4.number_input("Part en devise étrangère (%)", 0, 100, step=5, key="sim_foreign")
+    fx = h4.number_input("Évolution annuelle de cette devise (%)", -10.0, 10.0, step=0.5, key="sim_fx",
                          help="+ : la devise étrangère s'apprécie contre la vôtre.")
     w1, w2 = st.columns(2)
-    withdraw = w1.number_input(f"Retrait mensuel éventuel ({ccy})", 0.0, value=0.0, step=100.0 * k, format="%.0f")
-    w_from = w2.number_input("Retraits à partir de l'année", 0, 40, 0)
+    ss.setdefault("sim_withdraw", 0.0)
+    ss.setdefault("sim_wfrom", 0)
+    withdraw = w1.number_input(f"Retrait mensuel éventuel ({ccy})", 0.0, step=100.0 * k, format="%.0f", key="sim_withdraw")
+    w_from = w2.number_input("Retraits à partir de l'année", 0, 40, key="sim_wfrom")
     submitted = st.form_submit_button("Simuler", type="primary", width="stretch")
 
 total = sum(alloc.values())
@@ -144,4 +178,28 @@ with st.expander("Sensibilité aux hypothèses"):
     s = out["sensibilite"].copy()
     st.dataframe(s.assign(**{c: s[c].map(lambda v, c=c: pct(v, 0) if "Probabilité" in c else money(v, ccy))
                              for c in s.columns}), width="stretch")
+with st.expander("🎓 Les 3 cas de présentation côte à côte (Maroc · MAD)", expanded=ss.get("sim_case") in CASES):
+    m_ma = MARKETS["MA"]
+    rows = {}
+    for key, c in CASES.items():
+        prm = SimParams(COMMON["initial"], COMMON["monthly"], COMMON["years"], COMMON["goal"], c["weights"], c["loss"],
+                        None, m_ma.inflation, m_ma.frais_achat, m_ma.frais_annuels, .6, 0.0)
+        o = _run(prm, "MA", "MAD", bool(ss.get("demo")))
+        b0 = o["tableau"].iloc[0]
+        rows[CASES[key]["titre"].split(" · ")[1].capitalize()] = {
+            "Profil (points)": f"{PROFILES[key].nom} ({profile_of(key).points}/24)",
+            "Répartition": " · ".join(f"{CLASSES[k_]} {v:.0%}" for k_, v in c["weights"].items()).replace("%", " %"),
+            "Rendement supposé / an": pct(o["mu"]), "Volatilité historique": pct(o["sigma"]),
+            "Pire baisse passée": pct(-o["drawdown_hist"]), "Perte acceptée": pct(c["loss"], 0),
+            "Pessimiste (1 sur 10)": money(b0["Défavorable (10 % des simulations font moins)"], "MAD"),
+            "Médian": money(b0["Médian"], "MAD"), "Optimiste (1 sur 10)": money(b0["Favorable (10 % font plus)"], "MAD"),
+            "Frais estimés": money(b0["Frais estimés (médian)"], "MAD"),
+            "Chance d'atteindre 220 000 MAD": pct(b0["Probabilité d'atteindre l'objectif"], 0),
+            "Risque de finir sous le versé": pct(b0["Probabilité de finir sous le versé"], 0)}
+    st.table(pd.DataFrame(rows))
+    st.caption(f"Mêmes données pour les trois : {money(COMMON['initial'], 'MAD')} au départ + "
+               f"{money(COMMON['monthly'], 'MAD')} par mois pendant {COMMON['years']} ans (total versé "
+               f"{money(COMMON['initial'] + 12 * COMMON['years'] * COMMON['monthly'], 'MAD')}), mêmes frais et même "
+               f"inflation ; méthode {tab.index[0].lower()}. Plus de risque : médiane plus haute, mais écart plus large "
+               "entre pessimiste et optimiste et pire baisse plus forte.")
 disclaimer()

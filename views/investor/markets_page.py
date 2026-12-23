@@ -15,7 +15,7 @@ from core.investor.markets import CLASSES, MARKETS, PLACES, availability
 MARKET_CHOICES = {"Maroc · MAD": ("MA", "MAD"), "International · USD": ("INT", "USD"),
                   "International · EUR": ("INT", "EUR")}
 
-page_header("Marchés", "Comparez les placements proposés, sur la période de votre choix.", "Analyse")
+page_header("Marchés", "Comparez les placements proposés, sur la période de votre choix.", "Pour aller plus loin")
 choice = st.segmented_control("Marché", list(MARKET_CHOICES), default="Maroc · MAD", key="mk_mkt",
                               label_visibility="collapsed") or "Maroc · MAD"
 code, ccy = MARKET_CHOICES[choice]

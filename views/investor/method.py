@@ -6,7 +6,7 @@ from components.investor_ui import disclaimer, pct, page_header
 from core.investor.feedback import difficult_screens, load_feedback
 from core.investor.markets import CLASSES, LONG_TERM_RETURN, MARKETS
 
-page_header("Nos calculs", "Sources, frais, hypothèses, méthodes et limites.", "Apprendre")
+page_header("Méthode et calculs", "Sources, frais, hypothèses, méthodes et limites.", "Aide")
 st.markdown("Tout ce que l'application utilise est listé ici. **Les projections sont des scénarios, jamais des "
             "promesses** : elles reposent sur des hypothèses que vous pouvez lire et, pour les frais, modifier.")
 

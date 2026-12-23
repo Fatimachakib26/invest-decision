@@ -9,8 +9,8 @@ from components.investor_ui import disclaimer, money, page_header, pct, terms_ca
 from components.opportunity_ui import context, next_actions
 from core.investor import opportunity as O
 
-page_header("Comparateur", "Les 4 questions essentielles pour chaque placement, côte à côte. Les indicateurs "
-            "techniques sont dans la section avancée.", "Analyse et comparaison")
+page_header("Comparer les placements", "Les 4 questions essentielles pour chaque placement, côte à côte. Les indicateurs "
+            "techniques sont dans la section avancée.", "2 · Découvrir les placements")
 ctx = context("cmp")
 if ctx is None:
     st.stop()

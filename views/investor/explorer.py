@@ -13,7 +13,7 @@ from core.investor.markets import CLASSES, MARKETS
 from core.investor.opportunity import market_note
 
 page_header("Placements", "Rechercher, filtrer et comparer. Les notes sont des outils de comparaison, "
-            "jamais des ordres.", "Explorer")
+            "jamais des ordres.", "2 · Découvrir les placements")
 user = st.session_state.get("user")
 acc = Accounts()
 inv = st.session_state.get("inv", {})

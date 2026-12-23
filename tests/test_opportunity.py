@@ -95,3 +95,15 @@ def test_four_answers_cover_profile_gains_losses_checks():
     assert a[2]["etat"] == "alerte"                    # pire baisse > 5 % acceptés
     assert "8 fois sur 10" in a[1]["detail"]
     assert o.etranger
+
+
+def test_presentation_cases_give_expected_profiles_within_bounds():
+    from core.investor.cases import CASES, profile_of
+    from core.investor.profile import PROFILES
+    for key, c in CASES.items():
+        r = profile_of(key)
+        assert r.profil == key and not r.plafonds
+        assert abs(sum(c["weights"].values()) - 1) < 1e-9
+        for cl, w in c["weights"].items():
+            lo, hi = PROFILES[key].bornes[cl]
+            assert lo - 1e-9 <= w <= hi + 1e-9, (key, cl)
