@@ -1,0 +1,23 @@
+name: Tests QuantInvest Pro
+
+# Vérification avant chaque mise à jour : tests automatiques + recherche d'erreurs de code
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt pyflakes
+      - name: Rechercher les erreurs de code (espace investisseur)
+        run: pyflakes app.py components/investor_ui.py components/example.py components/sidebar.py core/investor views/investor
+      - name: Lancer les tests automatiques
+        run: python -m pytest -q tests
