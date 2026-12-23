@@ -24,7 +24,7 @@ minimale** et de **Sharpe maximal** sous contraintes, les comparer au portefeuil
 Prérequis : **Python 3.10 ou plus récent** (3.12 recommandé) et une connexion Internet.
 
 ```bash
-cd QuantInvest_Pro
+cd invest-decision
 python3 -m venv .venv
 source .venv/bin/activate          # Windows : .venv\Scripts\activate
 pip install -r requirements.txt
@@ -241,7 +241,7 @@ actualisation des données.*
 
 ## Architecture
 ```
-QuantInvest_Pro/
+invest-decision/
 ├── app.py                 Point d'entrée : thème, navigation, chargement des données
 ├── config.py              Paramètres par défaut et contraintes (séparés du code métier)
 ├── core/                  Moteur de calcul, sans Streamlit, testé avec pytest
