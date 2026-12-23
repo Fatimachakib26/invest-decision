@@ -3,19 +3,17 @@ from __future__ import annotations
 
 import streamlit as st
 
-from components.example import example_done, render_example
-from components.investor_ui import disclaimer
+from components.example import EXAMPLE, FEES, example_done, render_example
+from components.investor_ui import disclaimer, money, pct
 from components.theme import html
 from core.investor.accounts import Accounts
+from core.investor.profile import PROFILES
+from core.investor.projection import project
 
-html(f"""<div class="qi-hero"><div class="qi-hero-kicker">QuantInvest Pro</div>
+html("""<div class="qi-hero qi-hero-compact"><div class="qi-hero-kicker">QuantInvest Pro · outil pédagogique</div>
 <h1>Investir à long terme, avec un assistant qui vous guide</h1>
-<p>{"Profil d'investisseur, stratégies adaptées, choix des actions, actualités Yahoo Finance et fiche de décision. "
-      "Deux modes : Maroc et international."}</p>
-<div class="qi-hero-badges"><span class="qi-hero-badge">🇲🇦 Maroc · MAD</span>
-<span class="qi-hero-badge">🌍 International</span>
-<span class="qi-hero-badge">🧭 Parcours débutant</span></div></div>""")
-st.write("")
+<p>Comprenez votre profil et explorez des stratégies d'investissement adaptées à vos objectifs.
+Comparez les risques et obtenez une fiche récapitulative pour préparer votre décision.</p></div>""")
 
 accounts = Accounts()
 
@@ -40,24 +38,50 @@ def _set_mode(m: str | None) -> None:
     st.session_state["home_mode"] = m
 
 
+@st.cache_data(show_spinner=False)
+def _example_result() -> dict:
+    """Aperçu de fiche, calculé avec le même modèle que la démonstration (Salma, données fictives)."""
+    mix, mu, sigma = EXAMPLE["modere"]
+    r = project(20_000, 0, 10, mu, sigma, fee_buy=FEES[0], fee_annual=FEES[1], horizons=(10,)).resume.loc[10]
+    return {"mix": mix, "bas": r["Pessimiste (10 %)"], "med": r["Médian"], "haut": r["Optimiste (90 %)"],
+            "perte": PROFILES["modere"].perte_max}
+
+
 if mode is None:
-    st.button("🎯  Trouver ma stratégie d'investissement", type="primary", width="stretch", on_click=_set_mode,
-              args=("construire",), key="cta_main")
-    st.caption("Environ 10 minutes : votre situation, votre profil, une stratégie testée sur le passé et votre fiche "
-               "de décision. Sans engagement, aucun ordre réel.")
-    st.markdown("### Par où commencer ?")
     c1, c2 = st.columns(2)
     with c1:
-        html("""<div class="qi-choice"><div class="qi-choice-icon">👀</div><h3>Découvrir</h3>
-<p>Une démonstration guidée de <b>2 minutes</b>, avec un investisseur fictif. Sans compte, sans rien saisir
-de personnel.</p></div>""")
-        st.button("Voir la démonstration", width="stretch", on_click=_set_mode, args=("decouvrir",))
+        html("""<div class="qi-choice"><div class="qi-choice-icon">👀</div><h3>Découvrir avec un exemple · 2 min</h3>
+<p>Suivez Salma, une investisseuse fictive, de ses réponses à sa fiche. Sans compte, sans rien saisir.</p></div>""")
+        st.button("Voir l'exemple", width="stretch", on_click=_set_mode, args=("decouvrir",), key="cta_demo")
     with c2:
-        html("""<div class="qi-choice main"><div class="qi-choice-icon">🧭</div><h3>Trouver ma stratégie</h3>
-<p>Le parcours complet : vos réponses, votre profil, une stratégie testée, vos scénarios et votre fiche de
-décision. Environ 10 minutes.</p></div>""")
-        st.button("Commencer le parcours →", width="stretch", on_click=_set_mode,
-                  args=("construire",))
+        html("""<div class="qi-choice main"><div class="qi-choice-icon">🧭</div><h3>Créer mon profil · 10 min</h3>
+<p>Vos réponses, votre profil, des stratégies comparées et votre fiche de décision. Sans engagement, aucun ordre
+réel.</p></div>""")
+        st.button("Créer mon profil →", type="primary", width="stretch", on_click=_set_mode, args=("construire",),
+                  key="cta_main")
+
+    st.markdown("#### Le parcours en 4 étapes")
+    html('<div class="qi-steps">' + "".join(
+        f'<div class="qi-step"><span>{i}</span><b>{t}</b><small>{d}</small></div>'
+        for i, (t, d) in enumerate([("Vos objectifs", "montant, durée, marché"), ("Votre profil", "niveau de risque accepté"),
+                                    ("Comparaison", "stratégies et scénarios"), ("Votre fiche", "résumé à conserver")], 1))
+         + "</div>")
+
+    ex = _example_result()
+    st.markdown("#### Exemple de résultat")
+    rep = " · ".join(f"{k} {pct(v, 0)}" for k, v in ex["mix"].items())
+    html(f"""<div class="qi-preview"><div class="qi-preview-tag">Données fictives</div>
+<div class="qi-preview-h">Profil : <b>Modéré</b> · Horizon : <b>10 ans</b> · Montant : <b>{money(20_000, "MAD")}</b></div>
+<div class="qi-preview-g">
+<div><small>Répartition étudiée</small><p>{rep}</p></div>
+<div><small>Risque principal</small><p>Une mauvaise année : baisse possible d'environ {pct(ex["perte"], 0)}
+({money(20_000 * ex["perte"], "MAD")})</p></div>
+<div><small>Scénarios dans 10 ans (frais déduits)</small><p>Défavorable {money(ex["bas"], "MAD")} · Médian
+{money(ex["med"], "MAD")} · Favorable {money(ex["haut"], "MAD")}</p></div></div></div>""")
+    st.button("Voir l'exemple complet →", on_click=_set_mode, args=("decouvrir",), key="cta_example")
+
+    st.markdown("**Marchés disponibles** : 🇲🇦 Maroc (montants en MAD) · 🌍 International (devise au choix). "
+                "Vous choisirez au début du parcours.")
     st.page_link("views/investor/presentation.py", label="Présentation du projet (problème, méthode, limites)",
                  icon="📄")
 elif mode == "decouvrir":
@@ -66,13 +90,13 @@ elif mode == "decouvrir":
     if example_done("login"):
         st.success("C'est tout ! À vous maintenant.", icon="🎉")
         e1, e2 = st.columns(2)
-        e1.button("Trouver ma stratégie d'investissement →", type="primary", width="stretch", on_click=_set_mode,
+        e1.button("Créer mon profil →", type="primary", width="stretch", on_click=_set_mode,
                   args=("construire",))
         if e2.button("Essayer le parcours complet en mode démo", width="stretch"):
             enter(None, "Invité (démo)", demo=True)
 else:
     st.button("← Retour à l'accueil", on_click=_set_mode, args=(None,))
-    st.markdown("### 🎯 Trouver ma stratégie d'investissement")
+    st.markdown("### 🧭 Créer mon profil et explorer des stratégies")
     tab_in, tab_new, tab_guest = st.tabs(["Se connecter", "Créer un compte", "Continuer sans compte"])
     with tab_in:
         with st.form("login"):

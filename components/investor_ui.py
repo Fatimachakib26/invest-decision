@@ -260,3 +260,23 @@ def action_item(level: str, title: str, text: str) -> None:
     html(f'<div class="qi-act {level}"><span class="qi-act-i">{icon}</span><div><div class="qi-act-t">'
          f'<span class="qi-act-b">{lab}</span>{h.escape(title)}</div><div class="qi-act-x">{h.escape(text)}</div>'
          '</div></div>')
+
+
+# Définitions courtes des termes techniques, affichées sur place (info-bulles et légendes)
+TERMS = {
+    "Volatilité": "Ampleur moyenne des variations sur un an. Ex. : 10 % → une année « normale » peut finir à ±10 %.",
+    "Pire baisse": "La plus forte chute observée entre un sommet et un creux sur la période. Ex. : −25 % → 10 000 devenus 7 500.",
+    "Sharpe": "Rendement gagné en plus du placement sans risque, pour chaque unité de risque. Plus il est haut, mieux "
+              "le risque a été payé (au-dessus de 1 : bon).",
+    "Mois positifs": "Part des mois terminés en hausse : mesure la régularité.",
+}
+
+
+def terms_caption(*names: str) -> None:
+    """Légende courte qui définit les termes techniques d'un tableau."""
+    st.caption(" · ".join(f"**{n}** : {TERMS[n]}" for n in names))
+
+
+def term_columns(*names: str) -> dict:
+    """column_config avec info-bulle (?) pour les colonnes techniques."""
+    return {n: st.column_config.Column(help=TERMS[n]) for n in names}

@@ -315,3 +315,22 @@ hr { border-color: var(--line) !important; }
 /* Navigation compacte : Streamlit espace chaque élément de 1rem par défaut */
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: .12rem; }
 [data-testid="stSidebar"] .qi-user { margin-bottom: 4px; }
+
+/* Accueil : hero compact, étapes, aperçu de fiche, textes secondaires plus lisibles */
+.qi-hero.qi-hero-compact { padding: 24px 30px; margin-bottom: 14px; }
+.qi-hero.qi-hero-compact p { max-width: 760px; color: #D3D8E2; }
+.qi-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 4px 0 6px; }
+.qi-step { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.qi-step span { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: rgba(124,131,255,.25); color: #C7CBFF; font-weight: 700; font-size: .8rem; margin-right: 8px; }
+.qi-step b { font-size: .98rem; } .qi-step small { display: block; color: #C3C9D5; margin-top: 4px; }
+.qi-preview { position: relative; border: 1px dashed rgba(124,131,255,.5); border-radius: 14px; padding: 16px 18px;
+  background: rgba(124,131,255,.05); }
+.qi-preview-tag { position: absolute; top: 12px; right: 14px; font-size: .72rem; font-weight: 700; color: #FCD34D;
+  border: 1px solid rgba(252,211,77,.45); border-radius: 999px; padding: 2px 9px; }
+.qi-preview-h { margin-bottom: 10px; }
+.qi-preview-g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.qi-preview-g small { color: #C3C9D5; text-transform: uppercase; letter-spacing: .06em; font-size: .7rem; }
+.qi-preview-g p { margin: 4px 0 0; font-size: .92rem; }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color: #BCC3D0 !important; }
+@media (max-width: 760px) { .qi-steps, .qi-preview-g { grid-template-columns: 1fr 1fr; } }

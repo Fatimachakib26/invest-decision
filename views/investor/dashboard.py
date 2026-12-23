@@ -164,7 +164,7 @@ with st.container(border=True):
     else:
         html('<div class="qi-allgood">✓ Rien d\'urgent. Vos plans sont dans les clous.</div>')
     b1, b2, b3 = st.columns(3)
-    b1.page_link("views/investor/journey.py", label="Trouver ma stratégie", icon=":material/explore:")
+    b1.page_link("views/investor/journey.py", label="Créer mon profil", icon=":material/explore:")
     b2.page_link("views/investor/follow.py", label="Mes plans et mes alertes", icon=":material/monitoring:")
     b3.page_link("views/investor/markets_page.py", label="Explorer les marchés", icon=":material/candlestick_chart:")
 
