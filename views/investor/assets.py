@@ -90,9 +90,8 @@ with st.container(key="wide_assets"):
     if d is not None:
         prices = trim_incomplete(d["prix"], d.get("natifs"))
         t1, t2 = st.tabs(["Paniers de placements", "Actions d'une seule entreprise"])
-        with t1:
-            with st.container(key="grid_etfs"):
-                rows([t for t in m.etfs() if t in prices.columns])
+        with t1, st.container(key="grid_etfs"):
+            rows([t for t in m.etfs() if t in prices.columns])
         with t2:
             st.caption("Plus risqué : si l'entreprise va mal, tout votre argent baisse avec elle.")
             with st.container(key="grid_stocks"):

@@ -2,8 +2,15 @@
 import numpy as np
 import pandas as pd
 
-from core.portfolio import (effective_n, historical_cvar, historical_var, max_drawdown, parametric_var,
-                            performance_metrics, risk_contributions)
+from core.portfolio import (
+    effective_n,
+    historical_cvar,
+    historical_var,
+    max_drawdown,
+    parametric_var,
+    performance_metrics,
+    risk_contributions,
+)
 from core.returns import estimate, periodic_rf
 from tests.synthetic import synthetic_returns
 

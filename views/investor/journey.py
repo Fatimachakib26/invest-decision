@@ -12,29 +12,85 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from components.investor_ui import (page_header, assistant, card, data_banner, demo_banner, disclaimer, market_prices, money,
-                                    pct, pe_ratios, signed, sources_text, takeaway, term_columns, terms_caption, why)
+from components.investor_ui import (
+    assistant,
+    card,
+    data_banner,
+    demo_banner,
+    disclaimer,
+    market_prices,
+    money,
+    page_header,
+    pct,
+    pe_ratios,
+    signed,
+    sources_text,
+    takeaway,
+    term_columns,
+    terms_caption,
+    why,
+)
+from components.opportunity_ui import next_actions
 from components.plan_data import strategies
 from components.theme import html
 from config import COLORS
 from core.investor import accounts as acc
-from core.investor.decision import build_sheet
-from core.investor.markets import CLASSES, MARKETS, PLACES, SIMULATION, TO_CHECK, entry_cost
 from core.investor.capacity import combine
-from core.investor.suitability import ICONS as SUIT_ICONS, COMPATIBLE
+from core.investor.decision import build_sheet
 from core.investor.demo import DEMO_PE, demo_prices
 from core.investor.feedback import save_feedback
-from core.investor.insights import (SECTOR_LIMIT, SINGLE_LIMIT, drop_scenarios, fee_impact,
-                                    fee_takeaway, results_takeaway, risk_level, risk_takeaway, strategy_takeaway)
-from components.opportunity_ui import next_actions
-from core.investor.opportunity import decision_points, loss_gap, market_note, profile_summary
+from core.investor.insights import (
+    SECTOR_LIMIT,
+    SINGLE_LIMIT,
+    drop_scenarios,
+    fee_impact,
+    fee_takeaway,
+    results_takeaway,
+    risk_level,
+    risk_takeaway,
+    strategy_takeaway,
+)
+from core.investor.markets import (
+    CLASSES,
+    MARKETS,
+    PLACES,
+    SIMULATION,
+    TO_CHECK,
+    entry_cost,
+)
+from core.investor.opportunity import (
+    decision_points,
+    loss_gap,
+    market_note,
+    profile_summary,
+)
 from core.investor.planner import SITUATION, Planner
-from core.investor.profile import (DONT_KNOW, LETTERS, LIMITS, ORDER, PROFILES, QUESTIONS, accepted_loss, coherence_alerts,
-                                   compute_profile, horizon_answer, influence)
+from core.investor.profile import (
+    DONT_KNOW,
+    LETTERS,
+    LIMITS,
+    ORDER,
+    PROFILES,
+    QUESTIONS,
+    accepted_loss,
+    coherence_alerts,
+    compute_profile,
+    horizon_answer,
+    influence,
+)
 from core.investor.projection import one_year_scenarios, project, risk_report
+from core.investor.selection import (
+    ABSOLUTE,
+    CRITERIA_WEIGHTS,
+    EXPLAIN,
+    criteria_table,
+    reasons,
+    score_stocks,
+)
 from core.investor.simple_plan import loss_options
-from core.investor.selection import ABSOLUTE, CRITERIA_WEIGHTS, EXPLAIN, criteria_table, reasons, score_stocks
 from core.investor.strategies import ALL_NAMES, METHODS, NAMES, REFERENCES
+from core.investor.suitability import COMPATIBLE
+from core.investor.suitability import ICONS as SUIT_ICONS
 
 inv = st.session_state.setdefault("inv", {"step": 0, "reached": 0})
 LABELS = ["Marché et objectif", "Vos réponses", "Votre profil", "Placements",

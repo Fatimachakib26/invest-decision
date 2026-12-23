@@ -6,7 +6,15 @@ import html as h
 import pandas as pd
 import streamlit as st
 
-from components.investor_ui import disclaimer, html, money, page_header, pct, term_columns, terms_caption
+from components.investor_ui import (
+    disclaimer,
+    html,
+    money,
+    page_header,
+    pct,
+    term_columns,
+    terms_caption,
+)
 from components.opportunity_ui import context, next_actions
 from core.investor import opportunity as O
 from core.investor.profile import PROFILES

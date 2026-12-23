@@ -8,7 +8,14 @@ import streamlit as st
 from components.account_forms import login_form, signup_form
 from components.investor_ui import disclaimer, load_market, money, pct, sources_text
 from components.plan_data import strategies
-from components.simple_ui import allocation, choices, growth_chart, hero, panel_title, scenarios_bar
+from components.simple_ui import (
+    allocation,
+    choices,
+    growth_chart,
+    hero,
+    panel_title,
+    scenarios_bar,
+)
 from components.theme import html
 from core.investor import simple_plan as S
 from core.investor.accounts import Accounts

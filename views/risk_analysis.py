@@ -4,10 +4,10 @@ Indicateurs de performance ajustée du risque (Sharpe, Sortino, Calmar),
 mesures de perte extrême (VaR historique et paramétrique, CVaR, drawdown),
 distribution des rendements et corrélation glissante entre actifs.
 """
+import numpy as np
 import pandas as pd
 import streamlit as st
 from scipy import stats as sps
-import numpy as np
 
 from components import compute
 from components.charts import PLOTLY_CONFIG, distribution_chart, rolling_corr_chart
@@ -133,13 +133,14 @@ with tabs[2]:
 
 # --------------------------------------------------------------------------- #
 with tabs[3]:
+    import plotly.graph_objects as go
+
     from components.charts import base_figure
     from components.workspace import get_library
     from core import library as lib_
     from core.indicators import calculer_indicateurs
     from core.returns import simple_returns
     from core.scenarios import monte_carlo, shock_loss, stress_table
-    import plotly.graph_objects as go
 
     library = get_library(params, bundle)
     names = st.multiselect("Portefeuilles", list(library), default=[n for n in st.session_state.get("sel_portfolios", [])

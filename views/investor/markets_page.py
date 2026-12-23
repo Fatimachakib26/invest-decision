@@ -5,11 +5,28 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from components.investor_ui import (data_banner, delta_html, disclaimer, load_market, money, page_header, pct, section,
-                                    takeaway)
+from components.investor_ui import (
+    data_banner,
+    delta_html,
+    disclaimer,
+    load_market,
+    money,
+    page_header,
+    pct,
+    section,
+    takeaway,
+)
 from components.market_charts import correlation_heatmap, price_chart
 from components.theme import html
-from core.investor.market_view import trim_incomplete, RANGES, correlation, performance_table, rolling_volatility, start_of, trend_state
+from core.investor.market_view import (
+    RANGES,
+    correlation,
+    performance_table,
+    rolling_volatility,
+    start_of,
+    trend_state,
+    trim_incomplete,
+)
 from core.investor.markets import CLASSES, MARKETS, PLACES, availability
 
 MARKET_CHOICES = {"Maroc · MAD": ("MA", "MAD"), "International · USD": ("INT", "USD"),

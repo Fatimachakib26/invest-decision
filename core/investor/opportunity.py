@@ -81,7 +81,7 @@ def _one_year(s: pd.Series) -> dict:
         return {}
     r1 = (s / s.shift(PPY) - 1).dropna()
     return {"1 an défavorable": float(r1.quantile(.10)), "1 an médian": float(r1.median()),
-            "1 an favorable": float(r1.quantile(.90)), "1 an pire": float(r1.min()), "1 an fenetres": int(len(r1))}
+            "1 an favorable": float(r1.quantile(.90)), "1 an pire": float(r1.min()), "1 an fenetres": len(r1)}
 
 
 @dataclass
@@ -260,7 +260,7 @@ def loss_gap(potential: float | None, accepted: float | None) -> dict:
             "texte": f"Perte possible {_p(potential, 0)} ≤ perte que vous acceptez {_p(accepted, 0)}"}
 
 
-def four_answers(o: "Opportunity", accepted: float | None, amount: float | None, money_fmt) -> list[dict]:
+def four_answers(o: Opportunity, accepted: float | None, amount: float | None, money_fmt) -> list[dict]:
     """Les 4 questions de l'investisseur : profil, gains possibles, pertes possibles, à vérifier."""
     m = o.mesures
     out = []

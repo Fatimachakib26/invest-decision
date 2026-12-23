@@ -24,7 +24,7 @@ if len(pick) < 2:
     st.info("Choisissez au moins deux placements.")
     st.stop()
 
-fmt = lambda v: money(v, ctx["ccy"])  # noqa: E731
+fmt = lambda v: money(v, ctx["ccy"])
 ICON = {"ok": "✓", "attention": "△", "alerte": "✕", "info": "", "inconnu": "?"}
 essential = {}
 for i in pick:
@@ -53,7 +53,7 @@ with st.expander("Indicateurs avancés (scores, sous-notes, graphiques)"):
     rows = {}
     for i in pick:
         o, m = opps[i], opps[i].mesures
-        f = lambda k, m=m: "—" if m.get(k) is None or pd.isna(m.get(k)) else pct(m[k])  # noqa: E731
+        f = lambda k, m=m: "—" if m.get(k) is None or pd.isna(m.get(k)) else pct(m[k])
         rows[i] = {"Nom": o.nom, "Score global /100": "—" if o.score is None else o.score,
                    "Niveau de risque": o.niveau_risque, "Compatibilité": f"{o.compatibilite} %", "Évaluation": o.evaluation,
                    "Rendement annualisé": f("Rendement"), "Volatilité": f("Risque"), "Pire baisse": f("Baisse maximale"),

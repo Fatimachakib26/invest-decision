@@ -210,7 +210,7 @@ def section(title: str, caption: str = "") -> None:
 
 
 def delta_html(x: float, d: int = 1) -> str:
-    if x != x:  # NaN
+    if pd.isna(x):
         return '<span class="qi-flat">—</span>'
     cls = "qi-up" if x > 0 else "qi-down" if x < 0 else "qi-flat"
     arrow = "▲" if x > 0 else "▼" if x < 0 else "■"

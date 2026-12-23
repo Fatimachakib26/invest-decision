@@ -7,9 +7,22 @@ from core.investor.data import clean_fx, clean_fx_report, to_currency
 from core.investor.plan_update import entry_fee, recompute
 from core.investor.profile import PROFILES
 from core.investor.selection import allocate
-from core.investor.strategies import (InfeasibleConstraints, check_feasibility, optimize, propose, simple_weights,
-                                      walk_forward, weights_for)
-from core.investor.suitability import (A_ADAPTER, COMPATIBLE, INCOMPATIBLE, NON_VERIFIABLE, assess)
+from core.investor.strategies import (
+    InfeasibleConstraints,
+    check_feasibility,
+    optimize,
+    propose,
+    simple_weights,
+    walk_forward,
+    weights_for,
+)
+from core.investor.suitability import (
+    A_ADAPTER,
+    COMPATIBLE,
+    INCOMPATIBLE,
+    NON_VERIFIABLE,
+    assess,
+)
 
 CLASS_OF = {"A1": "actions", "A2": "actions", "B1": "obligations", "B2": "obligations", "M": "monetaire"}
 
@@ -214,12 +227,12 @@ def test_plan_recompute_keeps_versions_and_uses_entry_fee():
 
 
 # =========================== Phase 2 ===========================
-from datetime import date  # noqa: E402
+from datetime import date
 
-from core.investor.capacity import assess_capacity, combine  # noqa: E402
-from core.investor.projection import project  # noqa: E402
-from core.investor.review import decisions_to_review, snapshot  # noqa: E402
-from core.investor.simulator import SimParams, class_portfolio_returns, run  # noqa: E402
+from core.investor.capacity import assess_capacity, combine
+from core.investor.projection import project
+from core.investor.review import decisions_to_review, snapshot
+from core.investor.simulator import SimParams, class_portfolio_returns, run
 
 
 def test_capacity_limits_profile_and_never_assumes_unknowns():
@@ -299,7 +312,7 @@ def test_snapshot_does_not_renormalise_when_price_missing():
 
 
 # =========================== Phase 3 ===========================
-from core.investor import transactions as T  # noqa: E402
+from core.investor import transactions as T
 
 
 def _tx(**kw):
@@ -421,7 +434,7 @@ def test_allocate_with_per_line_fees_never_exceeds_budget():
 
 
 # =========================== Phase 4 ===========================
-from core.investor import providers as P  # noqa: E402
+from core.investor import providers as P
 
 
 def test_stock_selection_in_backtest_uses_past_only():
@@ -446,10 +459,10 @@ def test_stock_selection_in_backtest_uses_past_only():
 
 
 def test_verified_price_import_and_no_fabrication():
-    raw = "Date;Cours\n02/01/2024;100,5\n03/01/2024;101\n04/01/2024;-3\n".encode()
+    raw = b"Date;Cours\n02/01/2024;100,5\n03/01/2024;101\n04/01/2024;-3\n"
     s, errs, _ = P.import_prices(raw, "iam.csv", "IAM", "Export Bourse de Casablanca", "MAD")
     assert s is None and any("Ligne 4" in e for e in errs)
-    ok = "Date;Cours\n02/01/2024;100,5\n03/01/2024;101\n".encode()
+    ok = b"Date;Cours\n02/01/2024;100,5\n03/01/2024;101\n"
     s, errs, meta = P.import_prices(ok, "iam.csv", "IAM", "Export Bourse de Casablanca", "MAD")
     assert errs == [] and len(s) == 2 and meta["source"] == "Export Bourse de Casablanca"
     assert P.import_prices(ok, "iam.csv", "IAM", " ", "MAD")[0] is None          # source obligatoire
@@ -482,8 +495,9 @@ def test_data_quality_is_informative():
 # Phase 5 : stockage SQLite
 # --------------------------------------------------------------------------- #
 def test_accounts_migrate_from_json_to_sqlite(tmp_path):
-    import json as _json
     import hashlib
+    import json as _json
+
     from core.investor.accounts import Accounts
     salt = bytes(range(16))                                 # format écrit par les anciennes versions
     data = {"ancien": {"salt": salt.hex(), "nom": "Ancien", "cree_le": "2026-01-02T10:00", "plans": [], "reglages": {},

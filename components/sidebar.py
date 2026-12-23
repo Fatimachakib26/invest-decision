@@ -10,7 +10,6 @@ from components.session import leave
 from components.theme import LOGO_SVG, html
 from config import APP_NAME
 
-
 # Streamlit Cloud pose ses badges en bas à droite de l'écran : sur téléphone, la barre passe au-dessus.
 CLOUD_CSS = """<style>@media (max-width: 991px) {
   .st-key-tabbar { padding-bottom: calc(54px + env(safe-area-inset-bottom)) !important; }

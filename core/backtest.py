@@ -20,8 +20,22 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from core.optimization import EQUAL, MAX_SHARPE, MIN_VAR, efficient_frontier, equal_weight, max_sharpe, min_variance
-from core.portfolio import buy_and_hold_returns, effective_n, fixed_weight_returns, max_drawdown, metrics_table
+from core.optimization import (
+    EQUAL,
+    MAX_SHARPE,
+    MIN_VAR,
+    efficient_frontier,
+    equal_weight,
+    max_sharpe,
+    min_variance,
+)
+from core.portfolio import (
+    buy_and_hold_returns,
+    effective_n,
+    fixed_weight_returns,
+    max_drawdown,
+    metrics_table,
+)
 from core.returns import Estimates, estimate
 
 PERIODS = 252

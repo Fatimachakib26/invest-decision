@@ -143,7 +143,7 @@ PAGES = ["home", "plan", "assets", "account", "tools", "follow", "portfolio", "s
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    import backend.db as db
+    from backend import db
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setattr(db, "LOCAL_FILE", tmp_path / "accounts.db")
     at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=60)
@@ -171,6 +171,7 @@ def test_result_page_shows_plan(app):
 
 def test_unaffordable_share_is_explained_in_plain_words():
     from types import SimpleNamespace as N
+
     from core.investor.simple_plan import _result
     suit = N(controles=[N(code="achetable", etat="echec", libelle="Budget", detail="45 % ne peut pas être achetée (0 part).")])
     text = _result({"profile": "modere"}, True, {}, suit, .1, .15).checks[0]
@@ -178,12 +179,14 @@ def test_unaffordable_share_is_explained_in_plain_words():
 
 
 def test_returning_user_is_told_when_the_database_is_down(monkeypatch):
+    from pathlib import Path
+
     import streamlit as st
     from streamlit.testing.v1 import AppTest
-    from pathlib import Path
+
     from backend.db import BackendUnavailable
-    from core.investor.accounts import Accounts
     from components import session
+    from core.investor.accounts import Accounts
 
     def down(self, token):
         raise BackendUnavailable("Base injoignable.")

@@ -17,9 +17,9 @@ import re
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
-from typing import Callable
 
 import pandas as pd
 import requests
@@ -116,7 +116,7 @@ def frankfurter(symbol: str, start: date, end: date) -> pd.Series:
                 raise
             continue
         s = _series([r for r in data or [] if r.get("quote", quote) == quote], "date", "rate")
-        s = s[s.index.dayofweek < 5].loc[pd.Timestamp(start):]      # pas de cotation le week-end
+        s = s[s.index.day_of_week < 5].loc[pd.Timestamp(start):]      # pas de cotation le week-end
         if len(s):
             return s
     return pd.Series(dtype=float)

@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 PPY = 252
+ONE_YEAR = pd.DateOffset(years=1)
 # Périodes d'affichage : libellé → décalage calendaire (None = tout l'historique)
 RANGES = {"1M": pd.DateOffset(months=1), "3M": pd.DateOffset(months=3), "6M": pd.DateOffset(months=6),
           "YTD": "ytd", "1A": pd.DateOffset(years=1), "3A": pd.DateOffset(years=3), "5A": pd.DateOffset(years=5),
@@ -83,7 +84,7 @@ def rolling_volatility(series: pd.Series, n: int = 63) -> pd.Series:
     return series.pct_change().rolling(n, min_periods=n).std() * np.sqrt(PPY)
 
 
-def correlation(prices: pd.DataFrame, period=pd.DateOffset(years=1)) -> pd.DataFrame:
+def correlation(prices: pd.DataFrame, period=ONE_YEAR) -> pd.DataFrame:
     p = prices.loc[start_of(prices.index, period):]
     return p.pct_change().dropna(how="all").corr()
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from components.investor_ui import news, show_news, page_header
+from components.investor_ui import news, page_header, show_news
 from core.investor.markets import MARKETS
 
 page_header("Actualités", "Les dernières nouvelles des marchés, via Yahoo Finance.", "Pour aller plus loin")

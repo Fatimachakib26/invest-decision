@@ -5,7 +5,14 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from components.investor_ui import disclaimer, load_market, money, page_header, pct, sources_text
+from components.investor_ui import (
+    disclaimer,
+    load_market,
+    money,
+    page_header,
+    pct,
+    sources_text,
+)
 from core.investor import transactions as T
 from core.investor.accounts import Accounts
 from core.investor.markets import MARKETS
