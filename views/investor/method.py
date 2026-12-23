@@ -2,7 +2,7 @@
 import pandas as pd
 import streamlit as st
 
-from components.investor_ui import disclaimer, pct, page_header
+from components.investor_ui import disclaimer, page_header, pct
 from core.investor.feedback import difficult_screens, load_feedback
 from core.investor.markets import CLASSES, LONG_TERM_RETURN, MARKETS
 

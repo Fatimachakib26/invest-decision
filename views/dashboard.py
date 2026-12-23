@@ -10,22 +10,29 @@ import pandas as pd
 import streamlit as st
 
 from components import compute
-from components.charts import (PLOTLY_CONFIG, base100_chart, corr_heatmap, donut_chart, frontier_chart,
-                               grouped_bars, sparkline, wealth_chart)
-from components.explain import explain
+from components.charts import (
+    PLOTLY_CONFIG,
+    base100_chart,
+    corr_heatmap,
+    donut_chart,
+    frontier_chart,
+    grouped_bars,
+    sparkline,
+    wealth_chart,
+)
 from components.data_service import MarketBundle, render_data_alerts, source_text
-from components.metric import afficher_metrique, metric_row
-from core.indicators import calculer_indicateurs, ecart_sharpe, sharpe_annonce
+from components.explain import explain
 from components.formatting import METRIC_HELP, format_metrics, num, pct
-from components.kpi_cards import KPI, banner, card_title, empty_state, kpi_row
+from components.kpi_cards import banner, card_title, empty_state
+from components.metric import afficher_metrique, metric_row
 from components.navbar import render_navbar
 from components.state import get_market, get_params
 from components.theme import html
 from config import ASSET_UNIVERSE, FREQUENCIES, OPTIMIZATION_OBJECTIVES, AppParams
+from core.indicators import calculer_indicateurs, ecart_sharpe, sharpe_annonce
 from core.optimization import EQUAL, MAX_SHARPE, MIN_VAR
-from core.portfolio import effective_n, metrics_table
-from core.returns import simple_returns
-from core.returns import periodic_rf
+from core.portfolio import metrics_table
+from core.returns import periodic_rf, simple_returns
 from core.verdict import build_verdict
 
 params: AppParams = get_params()

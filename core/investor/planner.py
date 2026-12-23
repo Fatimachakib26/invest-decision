@@ -11,8 +11,21 @@ import pandas as pd
 
 from core.investor.capacity import assess_capacity
 from core.investor.formats import money, pct, sources_text
-from core.investor.insights import SECTORS, SINGLE_LIMIT, concentration_alerts, fee_impact
-from core.investor.markets import CLASSES, MARKETS, MODEL, SIMULATION, TO_CHECK, availability, entry_cost
+from core.investor.insights import (
+    SECTORS,
+    SINGLE_LIMIT,
+    concentration_alerts,
+    fee_impact,
+)
+from core.investor.markets import (
+    CLASSES,
+    MARKETS,
+    MODEL,
+    SIMULATION,
+    TO_CHECK,
+    availability,
+    entry_cost,
+)
 from core.investor.profile import PROFILES, accepted_loss
 from core.investor.projection import bootstrap_project, fx_effect, project, risk_report
 from core.investor.selection import allocate

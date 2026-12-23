@@ -21,9 +21,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 logging.getLogger("streamlit").setLevel(logging.ERROR)
 
-from core.investor.accounts import Accounts  # noqa: E402
-from core.investor.markets import MARKETS  # noqa: E402
-from core.investor.notify import AlertLog, compose, plan_alerts, send_email, smtp_config  # noqa: E402
+from core.investor.accounts import Accounts
+from core.investor.markets import MARKETS
+from core.investor.notify import AlertLog, compose, plan_alerts, send_email, smtp_config
 
 
 def load_prices(market_code: str, currency: str, refresh_min: int):

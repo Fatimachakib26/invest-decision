@@ -5,13 +5,26 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from components.investor_ui import disclaimer, load_market, money, page_header, pct, signed, takeaway
+from components.investor_ui import (
+    disclaimer,
+    load_market,
+    money,
+    page_header,
+    pct,
+    signed,
+    takeaway,
+)
 from config import COLORS
 from core.investor.accounts import Accounts
 from core.investor.cases import CASES, COMMON, profile_of
 from core.investor.markets import CLASSES, MARKETS
 from core.investor.profile import PROFILES
-from core.investor.simulator import SimParams, assumed_return, class_portfolio_returns, run
+from core.investor.simulator import (
+    SimParams,
+    assumed_return,
+    class_portfolio_returns,
+    run,
+)
 
 page_header("Simulateur", "Modifiez une hypothèse : les résultats se recalculent.", "Simulation")
 inv = st.session_state.get("inv", {})

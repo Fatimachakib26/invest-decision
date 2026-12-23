@@ -5,14 +5,36 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from components.investor_ui import (action_item, data_banner, delta_html, disclaimer, load_market, money, news, pct,
-                                    page_header, section, show_news, tile, today_fr)
+from components.investor_ui import (
+    action_item,
+    data_banner,
+    delta_html,
+    disclaimer,
+    load_market,
+    money,
+    news,
+    page_header,
+    pct,
+    section,
+    show_news,
+    tile,
+    today_fr,
+)
 from components.market_charts import bar_ranking, price_chart, sparkline
 from components.theme import html
 from config import COLORS
 from core.investor.accounts import Accounts
-from core.investor.market_view import (trim_incomplete, RANGES, class_summary, drawdown, market_reading, performance_table,
-                                       portfolio_value, start_of, trend_state)
+from core.investor.market_view import (
+    RANGES,
+    class_summary,
+    drawdown,
+    market_reading,
+    performance_table,
+    portfolio_value,
+    start_of,
+    trend_state,
+    trim_incomplete,
+)
 from core.investor.markets import CLASSES, MARKETS
 from core.investor.notify import smtp_config
 from core.investor.review import decisions_to_review, progress_and_alerts, snapshot

@@ -6,19 +6,35 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from components import compute
-from components.charts import PLOTLY_CONFIG, base_figure, donut_chart, grouped_bars, wealth_chart, drawdown_chart
+from components.charts import (
+    PLOTLY_CONFIG,
+    base_figure,
+    donut_chart,
+    drawdown_chart,
+    grouped_bars,
+    wealth_chart,
+)
 from components.data_service import MarketBundle, render_data_alerts, source_text
 from components.explain import explain, section
 from components.formatting import num, pct
 from components.kpi_cards import banner, empty_state
-from components.metric import afficher_metrique, metric_row
+from components.metric import metric_row
 from components.navbar import render_navbar
 from components.state import get_market, get_params
-from components.workspace import get_library, period_returns, portfolio_returns, selection_bar
+from components.workspace import (
+    get_library,
+    period_returns,
+    portfolio_returns,
+    selection_bar,
+)
 from config import CRISES, AppParams
 from core import library as lib
-from core.analysis import cumulative_attribution, marginal_contributions, monthly_table, weight_sensitivity
+from core.analysis import (
+    cumulative_attribution,
+    marginal_contributions,
+    monthly_table,
+    weight_sensitivity,
+)
 from core.backtest import crisis_performance
 from core.indicators import calculer_indicateurs, sharpe_annonce
 from core.optimization import EQUAL, target_portfolio

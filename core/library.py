@@ -13,7 +13,15 @@ from datetime import datetime
 
 import pandas as pd
 
-from core.optimization import EQUAL, MAX_SHARPE, MIN_VAR, equal_weight, max_sharpe, min_variance, risk_parity
+from core.optimization import (
+    EQUAL,
+    MAX_SHARPE,
+    MIN_VAR,
+    equal_weight,
+    max_sharpe,
+    min_variance,
+    risk_parity,
+)
 from core.portfolio import buy_and_hold_returns
 from core.returns import Estimates
 

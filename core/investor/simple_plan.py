@@ -9,13 +9,21 @@ Chaque adaptation est expliquée à l'écran.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 from core.investor.capacity import combine
 from core.investor.formats import money, pct
 from core.investor.planner import Planner
-from core.investor.profile import ACCEPTED_LOSS, ORDER, PROFILES, QUESTIONS, accepted_loss, compute_profile, horizon_answer
+from core.investor.profile import (
+    ACCEPTED_LOSS,
+    ORDER,
+    PROFILES,
+    QUESTIONS,
+    accepted_loss,
+    compute_profile,
+    horizon_answer,
+)
 from core.investor.projection import risk_report
 
 # Noms courants des placements (le nom exact reste visible dans la fiche détaillée)

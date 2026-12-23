@@ -5,7 +5,12 @@ import pytest
 
 from core import library as lib
 from core.backtest import split_returns
-from core.optimization import max_feasible_return, min_variance, risk_parity, target_portfolio
+from core.optimization import (
+    max_feasible_return,
+    min_variance,
+    risk_parity,
+    target_portfolio,
+)
 from core.portfolio import risk_contributions
 from core.returns import estimate
 from tests.synthetic import synthetic_returns

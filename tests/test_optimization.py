@@ -2,8 +2,14 @@
 import numpy as np
 import pytest
 
-from core.optimization import (check_optimizer, efficient_frontier, max_sharpe, min_variance,
-                               min_variance_analytic, random_portfolios)
+from core.optimization import (
+    check_optimizer,
+    efficient_frontier,
+    max_sharpe,
+    min_variance,
+    min_variance_analytic,
+    random_portfolios,
+)
 from core.returns import estimate
 from tests.synthetic import synthetic_returns
 

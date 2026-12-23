@@ -1,5 +1,4 @@
 """Page — Explorateur d'indicateurs : définition, calcul pas à pas, comparaison, évolution."""
-import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -7,12 +6,16 @@ import streamlit as st
 from components.charts import PLOTLY_CONFIG, asset_colors, base_figure
 from components.data_service import MarketBundle, render_data_alerts, source_text
 from components.explain import explain, section
-from components.formatting import num
 from components.kpi_cards import banner, empty_state
 from components.metric import details
 from components.navbar import render_navbar
 from components.state import get_market, get_params
-from components.workspace import get_library, period_returns, portfolio_returns, selection_bar
+from components.workspace import (
+    get_library,
+    period_returns,
+    portfolio_returns,
+    selection_bar,
+)
 from config import AppParams
 from core.indicators import META, calculer_indicateurs
 from core.trace import fr_val

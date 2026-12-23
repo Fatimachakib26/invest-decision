@@ -6,10 +6,17 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from components.charts import (PLOTLY_CONFIG, asset_colors, base100_chart, base_figure, capm_chart, distribution_chart,
-                               drawdown_chart, grouped_bars)
+from components.charts import (
+    PLOTLY_CONFIG,
+    base100_chart,
+    base_figure,
+    capm_chart,
+    distribution_chart,
+    drawdown_chart,
+    grouped_bars,
+)
 from components.data_service import MarketBundle, render_data_alerts, source_text
-from components.explain import explain, section
+from components.explain import explain
 from components.formatting import num, pct
 from components.kpi_cards import banner, card_title, empty_state
 from components.metric import metric_row
@@ -19,7 +26,7 @@ from components.workspace import get_library
 from config import ASSET_UNIVERSE
 from core.analysis import cumulative_attribution
 from core.capm import capm, descriptive_stats
-from core.fundamentals import FIELDS, get_profile, sector_fr
+from core.fundamentals import get_profile, sector_fr
 from core.indicators import calculer_indicateurs
 from core.portfolio import buy_and_hold_returns, risk_contributions
 from core.returns import simple_returns
