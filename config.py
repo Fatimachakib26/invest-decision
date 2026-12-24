@@ -17,7 +17,7 @@ from pathlib import Path
 # --------------------------------------------------------------------------- #
 APP_NAME = "Invest Décision"
 TAGLINE = "Optimisation de portefeuille et analyse des risques"
-VERSION = "3.0.0"
+VERSION = "4.0.0"
 INSTITUTION = "EMSI — Finance quantitative avancée"
 
 # --------------------------------------------------------------------------- #
