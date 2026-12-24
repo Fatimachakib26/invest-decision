@@ -28,8 +28,10 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-ACCESS = {"disponible": "Disponible", "a_verifier": "À vérifier", "simulation": "Simulation — accès non confirmé",
-          "hypothese": "Hypothèse (pas un produit)", "indisponible": "Indisponible"}
+from core.investor.formats import parse_date
+
+ACCESS = {"disponible": "Disponible", "a_verifier": "À vérifier avec votre banque", "simulation": "À l'étranger : demandez à votre banque",
+          "hypothese": "Taux d'exemple, pas un vrai produit", "indisponible": "Indisponible"}
 
 
 @dataclass
@@ -97,6 +99,13 @@ def _read(raw: bytes, filename: str) -> pd.DataFrame:
     return df
 
 
+def _date_or_nat(x):
+    try:
+        return parse_date(x)
+    except (ValueError, TypeError):
+        return pd.NaT
+
+
 def import_prices(raw: bytes, filename: str, ticker: str, source: str, devise: str) -> tuple[pd.Series | None, list[str], dict]:
     """Série de cours VÉRIFIÉE (ex. export officiel de la Bourse de Casablanca).
     Contrôles : colonnes date/prix, dates valides et uniques, prix > 0, ordre chronologique.
@@ -113,7 +122,7 @@ def import_prices(raw: bytes, filename: str, ticker: str, source: str, devise: s
     missing = PRICE_REQUIRED - set(df.columns)
     if missing:
         return None, errs + [f"Colonnes manquantes : {', '.join(sorted(missing))}."], {}
-    d = pd.to_datetime(df["date"], errors="coerce", dayfirst=True)
+    d = pd.to_datetime(df["date"].map(_date_or_nat))
     p = pd.to_numeric(df["prix"], errors="coerce")
     bad = d.isna() | p.isna() | (p <= 0)
     for i in list(df.index[bad])[:10]:
@@ -159,8 +168,9 @@ def import_opcvm(raw: bytes, filename: str) -> tuple[list[AssetRecord], list[str
     return out, errs
 
 
-def market_records(market, prices: pd.DataFrame | None, sources: dict | None, residence: str) -> list[AssetRecord]:
-    """Fiches des actifs d'un marché de l'application (Yahoo Finance ou hypothèse)."""
+def market_records(market, prices: pd.DataFrame | None, sources: dict | None, residence: str,
+                   providers: dict | None = None) -> list[AssetRecord]:
+    """Fiches des actifs d'un marché de l'application. `providers` : fournisseur réel de chaque série."""
     from core.investor.markets import MODEL, SIMULATION, TO_CHECK, availability
     key = {MODEL: "hypothese", SIMULATION: "simulation", TO_CHECK: "a_verifier"}
     out = []
@@ -169,7 +179,8 @@ def market_records(market, prices: pd.DataFrame | None, sources: dict | None, re
         if prices is not None and a.ticker in prices.columns and prices[a.ticker].notna().any():
             last = f"{prices[a.ticker].dropna().index[-1]:%Y-%m-%d}"
         src = ("Calcul : taux directeur Bank Al-Maghrib (hypothèse)" if a.synthetique
-               else "Données fictives (démo)" if (sources or {}).get(a.ticker) == "demo" else "Yahoo Finance")
+               else "Données fictives (démo)" if (sources or {}).get(a.ticker) == "demo"
+               else (providers or {}).get(a.ticker, "Indisponible"))
         out.append(AssetRecord(a.ticker, a.nom, src, last, a.devise, a.classe,
                                "Hypothèse" if a.synthetique else a.type, market.nom,
                                key.get(availability(a, market.code, residence)[0], "a_verifier"),

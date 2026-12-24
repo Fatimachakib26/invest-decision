@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import pandas as pd
 import streamlit as st
 
-from components.data_service import MarketBundle
+from components.data_service import MarketBundle, provider_names
 from components.formatting import num
 from config import CRISES, FREQUENCIES, AppParams
 from core import library as lib
@@ -88,11 +88,11 @@ def selection_bar(library: dict, bundle: MarketBundle, params: AppParams, show_a
         c1, c2 = st.columns([2.2, 3])
         c1.multiselect("Portefeuilles", names, key="w_sel_portfolios", max_selections=max_portfolios,
                        on_change=_persist, args=("sel_portfolios",),
-                       format_func=lambda n: ("● " if library[n].type != "reference" else "◆ ") + n)
+                       format_func=lambda n: ("● " if library[n].type != "reference" else "◆ ") + n, placeholder="Choisir")
         c2.segmented_control("Période", PERIODS, key="w_sel_period", required=True, on_change=_persist, args=("sel_period",))
         c3, c4, c5 = st.columns([2.2, 1.6, 1.4])
         if show_assets:
-            c3.multiselect("Actifs", bundle.assets, key="w_sel_assets", on_change=_persist, args=("sel_assets",))
+            c3.multiselect("Actifs", bundle.assets, key="w_sel_assets", on_change=_persist, args=("sel_assets",), placeholder="Choisir")
         if (ss["sel_period"] or "Test") == "Personnalisée":
             c4.date_input("Dates", key="w_sel_custom", on_change=_persist, args=("sel_custom",), format="DD/MM/YYYY",
                           min_value=bundle.daily_prices.index[0].date(), max_value=bundle.daily_prices.index[-1].date())
@@ -106,7 +106,7 @@ def selection_bar(library: dict, bundle: MarketBundle, params: AppParams, show_a
                     bool(ss["sel_bench"]) and bundle.benchmark is not None, ss["sel_freq"] or params.frequency)
     n_obs = len(bundle.daily_prices.loc[start:end])
     stamp = bundle.raw.as_of
-    st.caption(f"Données : Yahoo Finance · mise à jour le {stamp:%d/%m/%Y à %H:%M} · période {sel.label} · "
+    st.caption(f"Données : {provider_names(bundle.raw)} · mise à jour le {stamp:%d/%m/%Y à %H:%M} · période {sel.label} · "
                f"{num(n_obs, 0)} séances · fréquence {sel.frequency.lower()} · poids estimés jusqu'au "
                f"{params.split_date:%d/%m/%Y} (jamais réestimés sur la période affichée)" if stamp else "")
     return sel

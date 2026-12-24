@@ -27,6 +27,8 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 
+from core.investor.formats import parse_date
+
 TYPES = {"versement": "Versement", "retrait": "Retrait", "achat": "Achat", "vente": "Vente",
          "dividende": "Dividende", "frais": "Frais", "split": "Division d'actions"}
 NEEDS_TICKER = {"achat", "vente", "dividende", "split"}
@@ -54,9 +56,9 @@ def validate(tx: dict, base: str) -> list[str]:
         errs.append(f"Type inconnu « {t} » (attendu : {', '.join(TYPES)}).")
         return errs
     try:
-        pd.Timestamp(tx.get("date"))
+        parse_date(tx.get("date"))
     except (ValueError, TypeError):
-        errs.append("Date invalide.")
+        errs.append("Date absente ou invalide.")
     if t in NEEDS_TICKER and not str(tx.get("ticker") or "").strip():
         errs.append("Code du placement manquant.")
     if t in ("achat", "vente"):
@@ -78,7 +80,7 @@ def validate(tx: dict, base: str) -> list[str]:
 
 def normalize(tx: dict, base: str) -> dict:
     out = {k: tx.get(k) for k in COLUMNS}
-    out["date"] = pd.Timestamp(tx["date"]).strftime("%Y-%m-%d")
+    out["date"] = parse_date(tx["date"]).strftime("%Y-%m-%d")
     out["ticker"] = (str(tx.get("ticker") or "").strip().upper()) or None
     out["devise"] = tx.get("devise") or base
     for k in ("quantite", "prix", "frais", "montant", "ratio"):
@@ -260,7 +262,10 @@ def parse_import(raw: bytes, filename: str, base: str) -> tuple[list[dict], list
         df = pd.read_excel(io.BytesIO(raw))
     else:
         text = raw.decode("utf-8-sig", errors="replace")
-        sep = ";" if text.splitlines()[0].count(";") > text.splitlines()[0].count(",") else ","
+        if not text.strip():
+            return [], ["Le fichier est vide."]
+        first = text.splitlines()[0]
+        sep = ";" if first.count(";") > first.count(",") else ","
         df = pd.read_csv(io.StringIO(text), sep=sep, decimal="," if sep == ";" else ".")
     df.columns = [ALIASES.get(str(c).strip().lower(), str(c).strip().lower()) for c in df.columns]
     missing = {"date", "type"} - set(df.columns)

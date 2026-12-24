@@ -20,7 +20,7 @@ from components.charts import (
     sparkline,
     wealth_chart,
 )
-from components.data_service import MarketBundle, render_data_alerts, source_text
+from components.data_service import MarketBundle, provider_names, render_data_alerts, source_text
 from components.explain import explain
 from components.formatting import METRIC_HELP, format_metrics, num, pct
 from components.kpi_cards import banner, card_title, empty_state
@@ -49,7 +49,7 @@ with st.container(border=True):
         options = list(dict.fromkeys([*ASSET_UNIVERSE, *params.tickers]))
         f1, f2, f3, f4 = st.columns([3.2, 1.1, 1.1, 0.9], vertical_alignment="bottom")
         sel = f1.multiselect("Actifs du portefeuille", options, default=params.tickers,
-                             format_func=lambda t: f"{t} · {ASSET_UNIVERSE.get(t, t)}")
+                             format_func=lambda t: f"{t} · {ASSET_UNIVERSE.get(t, t)}", placeholder="Choisir")
         start = f2.date_input("Du", params.start_date, min_value=date(2000, 1, 1), max_value=date.today(),
                               format="DD/MM/YYYY")
         end = f3.date_input("Au", params.end_date, min_value=date(2000, 1, 1), max_value=date.today(),
@@ -126,13 +126,13 @@ BEST_RULE = {"Rendement annualisé": "max", "Volatilité annualisée": "min", "S
 
 
 def _styled(tab: pd.DataFrame, portfolios: list[str]):
-    """Format français + meilleure valeur (parmi les portefeuilles) en mauve."""
+    """Format français + meilleure valeur (parmi les portefeuilles) en vert menthe."""
     fmt = format_metrics(tab)
     styles = pd.DataFrame("", index=tab.index, columns=tab.columns)
     for col, rule in BEST_RULE.items():
         vals = tab.loc[portfolios, col].astype(float)
         best = vals.idxmax() if rule == "max" else vals.idxmin()
-        styles.loc[best, col] = "color:#B57CFF;font-weight:700"
+        styles.loc[best, col] = "color:#63D9A4;font-weight:700"
     return fmt.style.apply(lambda _: styles, axis=None)
 
 
@@ -154,7 +154,7 @@ if res is not None:
     with st.container(border=True):
         card_title("Les trois portefeuilles du sujet face au S&P 500",
                    "Poids estimés jusqu'à la date de séparation · estimation : poids constants · test : achat puis "
-                   "conservation · en mauve : meilleure valeur parmi les 3 portefeuilles")
+                   "conservation · en vert menthe : meilleure valeur parmi les 3 portefeuilles")
         st.markdown(f"**{est_lbl}** ({res.est.start:%d/%m/%Y} – {res.est.end:%d/%m/%Y})")
         st.dataframe(_styled(est_tab, ports_names), width="stretch",
                      column_config={c: st.column_config.TextColumn(c, help=METRIC_HELP.get(c)) for c in cols})
@@ -206,8 +206,8 @@ with hero:
         <div class="qi-hero">
           <div class="qi-hero-kicker">Théorie moderne du portefeuille · Markowitz 1952</div>
           <h1>Optimisation de portefeuille<br>et analyse des risques</h1>
-          <p>Sélectionnez vos actifs, estimez μ et Σ sur des données Yahoo Finance
-          réelles et comparez les allocations optimales au S&amp;P 500.</p>
+          <p>Sélectionnez vos actifs, estimez μ et Σ sur des cours
+          réels et comparez les allocations optimales au S&amp;P 500.</p>
           <div class="qi-hero-badges">
             <span class="qi-hero-badge">Variance minimale</span>
             <span class="qi-hero-badge">Sharpe maximal</span>
@@ -289,15 +289,15 @@ if res is not None:
                              assets=pd.DataFrame({"rendement": est.mu, "volatilite": est.vol}))
         st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
     with c2, st.container(border=True):
-        card_title("Comparaison des pondérations", f"Ligne orchidée : plafond de {pct(params.weight_max, 0)} par actif")
+        card_title("Comparaison des pondérations", f"Ligne corail : plafond de {pct(params.weight_max, 0)} par actif")
         wdf = pd.DataFrame({k: p.weights for k, p in ports.items()})
-        st.plotly_chart(grouped_bars(wdf, 360, colors=["#ECD9FF", "#B57CFF", "#A9A3C2"], y_title="Poids",
+        st.plotly_chart(grouped_bars(wdf, 360, colors=["#8CB8E8", "#E3C17A", "#9FB8AC"], y_title="Poids",
                                      hline=params.weight_max, hline_label=f"plafond {pct(params.weight_max, 0)}"),
                         width="stretch", config=PLOTLY_CONFIG)
         capped = {k: [a for a, v in p.weights.items() if v >= params.weight_max - 1e-4]
                   for k, p in ports.items() if k != EQUAL}
         txt = " ; ".join(f"{k} : <b>{', '.join(v)}</b>" for k, v in capped.items() if v)
-        explain("Pour chaque actif, une barre par portefeuille. Une barre qui touche la ligne orchidée est bloquée par "
+        explain("Pour chaque actif, une barre par portefeuille. Une barre qui touche la ligne corail est bloquée par "
                 "le plafond : sans lui, l'optimiseur aurait investi davantage.",
                 ("Actifs bloqués au plafond — " + txt + "." if txt else "Aucun actif n'atteint le plafond.")
                 + f" Le 1/N donne {pct(1 / len(bundle.assets), 1)} à chacun.")
@@ -316,4 +316,4 @@ if bundle.clean is not None:
     st.caption(f"Historique commun : {c.start:%d/%m/%Y} → {c.end:%d/%m/%Y} · {num(c.n_obs, 0)} séances · "
                f"fréquence {params.frequency.lower()} (facteur d'annualisation {FREQUENCIES[params.frequency][1]}) · "
                f"taux sans risque {pct(params.risk_free_rate)} · cours de clôture ajustés (dividendes et splits) · "
-               "source Yahoo Finance.")
+               f"source {provider_names(bundle.raw)}.")

@@ -6,33 +6,28 @@ from core.investor.profile import LETTERS, QUESTIONS, compute_profile
 
 COMMON = {"initial": 50_000, "monthly": 1_000, "years": 10, "goal": 220_000}   # MAD, marché Maroc
 
-# answers : indice de la réponse choisie (0 = A, 1 = B, 2 = C) pour chaque question du questionnaire
+# answers : indice de la réponse choisie (0 = la plus prudente) pour chaque question du questionnaire
 CASES = {
     "conservateur": {
         "titre": "Cas 1 · Investisseur prudent",
-        "answers": {"horizon": 2, "objectif": 0, "reaction": 0, "capacite": 1, "connaissance": 0, "compromis": 0,
-                    "liquidite": 1},
+        "answers": {"horizon": 3, "compromis": 0, "capacite": 1},
         "weights": {"monetaire": .60, "obligations": .35, "or": .05},
         "loss": .10,
-        "idee": "Veut surtout préserver son capital : débutant, vendrait en cas de forte baisse, accepte 10 % de perte.",
+        "idee": "Veut surtout protéger son capital : 10 % de baisse au plus.",
     },
     "equilibre": {
         "titre": "Cas 2 · Investisseur équilibré",
-        "answers": {"horizon": 2, "objectif": 1, "reaction": 1, "capacite": 1, "connaissance": 1, "compromis": 1,
-                    "liquidite": 1},
+        "answers": {"horizon": 3, "compromis": 1, "capacite": 1},
         "weights": {"actions": .45, "obligations": .35, "monetaire": .10, "or": .10},
         "loss": .20,
-        "idee": "Cherche un équilibre entre sécurité et rendement : notions de base, attend en cas de baisse, accepte "
-                "20 % de perte.",
+        "idee": "Accepte des hauts et des bas pour un meilleur rendement : 20 % de baisse au plus.",
     },
     "agressif": {
         "titre": "Cas 3 · Investisseur dynamique",
-        "answers": {"horizon": 2, "objectif": 2, "reaction": 2, "capacite": 2, "connaissance": 2, "compromis": 2,
-                    "liquidite": 2},
+        "answers": {"horizon": 3, "compromis": 2, "capacite": 2},
         "weights": {"actions": .75, "obligations": .15, "or": .05, "immobilier": .05},
         "loss": .35,
-        "idee": "Vise la croissance : expérimenté, forte capacité d'épargne, renforce en cas de baisse, accepte 35 % "
-                "de perte.",
+        "idee": "Vise le rendement le plus élevé : argent disponible à long terme, 35 % de baisse au plus.",
     },
 }
 

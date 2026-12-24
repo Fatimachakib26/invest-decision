@@ -11,7 +11,7 @@ Pont entre Streamlit et le moteur de données (core/).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 import streamlit as st
@@ -65,8 +65,8 @@ class MarketBundle:
 
 @st.cache_data(ttl=CACHE_TTL_SECONDS, show_spinner=False)
 def _cached_load(tickers: tuple[str, ...], start: date, end: date, nonce: int) -> MarketData:
-    # `nonce` ne sert qu'à invalider le cache quand l'utilisateur actualise.
-    return load_prices(list(tickers), start, end)
+    # `nonce` > 0 : l'utilisateur a demandé une actualisation, la copie récente n'est pas réutilisée.
+    return load_prices(list(tickers), start, end, fresh_for=None if nonce else timedelta(hours=12))
 
 
 def request_refresh() -> None:
@@ -77,7 +77,7 @@ def request_refresh() -> None:
 def load_market_data(params: AppParams) -> MarketBundle:
     universe = tuple(dict.fromkeys([*params.tickers, params.benchmark]))
     nonce = st.session_state.get("refresh_nonce", 0)
-    with st.spinner("Connexion à Yahoo Finance…"):
+    with st.spinner("Chargement des cours…"):
         try:
             raw = _cached_load(universe, params.start_date, params.end_date, nonce)
         except Exception as exc:  # filet de sécurité : l'application reste utilisable
@@ -104,21 +104,27 @@ def load_market_data(params: AppParams) -> MarketBundle:
 
 
 def source_text(bundle: MarketBundle) -> str:
-    """Source complète, avec la date de téléchargement des données utilisées."""
-    from core.trace import SOURCE_YAHOO
+    """Fournisseurs réellement utilisés, avec la date de téléchargement des données."""
     stamp = bundle.raw.as_of
-    return SOURCE_YAHOO + (f", téléchargés le {stamp:%d/%m/%Y à %H:%M}" if stamp else "")
+    return (f"{provider_names(bundle.raw)}, cours de clôture ajustés (dividendes et divisions)"
+            + (f", téléchargés le {stamp:%d/%m/%Y à %H:%M}" if stamp else ""))
+
+
+def provider_names(raw: MarketData) -> str:
+    """« Tiingo », « Tiingo et Yahoo Finance »… : jamais un fournisseur qui n'a rien fourni."""
+    names = list(dict.fromkeys(raw.providers.values()))
+    return " et ".join(names) if names else "Aucune source"
 
 
 def render_data_alerts(bundle: MarketBundle) -> None:
     """Bandeaux d'information sur la qualité et l'origine des données."""
     raw = bundle.raw
     if raw.status == "error":
-        banner("Impossible d'obtenir des données (ni Yahoo Finance, ni cache local). "
+        banner("Impossible d'obtenir des données (ni en ligne, ni en copie locale). "
                "Vérifiez votre connexion Internet puis cliquez sur <b>Actualiser</b>.", "error", "⛔")
     elif raw.from_cache:
         oldest = min(raw.fetched_at[t] for t in raw.from_cache)
-        banner(f"Yahoo Finance indisponible pour <b>{', '.join(raw.from_cache)}</b> : utilisation des "
+        banner(f"Sources en ligne indisponibles pour <b>{', '.join(raw.from_cache)}</b> : utilisation des "
                f"dernières données valides conservées (récupérées le {oldest:%d/%m/%Y à %H:%M}). "
                "Cliquez sur <b>Actualiser</b> pour réessayer.", "warn", "🟡")
     if raw.failed and raw.status != "error":

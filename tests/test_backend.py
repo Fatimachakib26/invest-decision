@@ -95,6 +95,14 @@ def test_session_lifecycle(db):
     assert auth.resume_session(db, auth.open_session(db, u, days=-1)) is None      # expirée
 
 
+def test_locked_account_is_not_told_its_password_is_wrong(db):
+    u = _user(db)
+    for _ in range(auth.MAX_FAILURES):
+        auth.login(db, u, "faux")
+    assert "Trop d'essais" in auth.change_password(db, u, PW, "nouveau123", "nouveau123")[0]
+    assert "Trop d'essais" in auth.delete_account(db, u, PW)[0]
+
+
 def test_change_password_closes_sessions(db):
     u = _user(db)
     token = auth.open_session(db, u)
@@ -102,6 +110,41 @@ def test_change_password_closes_sessions(db):
     assert auth.change_password(db, u, PW, "nouveau123", "nouveau123") == []
     assert auth.resume_session(db, token) is None
     assert not auth.login(db, u, PW).ok and auth.login(db, u, "nouveau123").ok
+
+
+def test_recovery_code_gives_the_account_back_once(db):
+    u, new = _user(db), "nouveau123"
+    assert not auth.has_recovery_code(db, u)
+    old, code = auth.create_recovery_code(db, u), auth.create_recovery_code(db, u)
+    with db.read() as con:
+        assert code not in con.execute(sa.select(S.recovery_codes.c.code_hash)).scalars().all()
+    token = auth.open_session(db, u)
+    assert auth.reset_password(db, u, old, new, new)                          # remplacé par le deuxième
+    assert auth.reset_password(db, u, code, "court", "court") and auth.has_recovery_code(db, u)
+    assert auth.reset_password(db, f" {u.upper()} ", code.lower().replace("-", " "), new, new) == []
+    assert auth.resume_session(db, token) is None and auth.login(db, u, new).ok and not auth.login(db, u, PW).ok
+    assert auth.reset_password(db, u, code, PW, PW)                           # valable une seule fois
+
+
+def test_recovery_code_cannot_be_guessed(db):
+    u = _user(db)
+    code = auth.create_recovery_code(db, u)
+    wrong = [auth.reset_password(db, n, "AAAA-BBBB", PW, PW) for n in (u, "inconnu")]
+    assert wrong[0] == wrong[1]                                                # ne dit pas si le compte existe
+    for _ in range(auth.MAX_FAILURES):
+        auth.reset_password(db, u, "", PW, PW)
+    assert "Trop d'essais" in auth.reset_password(db, u, code, "nouveau123", "nouveau123")[0]
+    assert auth.login(db, u, PW).locked
+
+
+def test_existing_database_receives_the_new_table(tmp_path):
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'v1.db'}")
+    with engine.begin() as con:
+        S._v1(con)
+        S.recovery_codes.drop(con)                                             # base créée avant les codes de secours
+        con.execute(S.schema_version.insert().values(version=1))
+        assert S.upgrade(con) == len(S.MIGRATIONS) and sa.inspect(con).has_table("recovery_codes")
+        assert S.upgrade(con) == len(S.MIGRATIONS)
 
 
 def test_plan_versions_are_kept_and_owned(db):
@@ -142,11 +185,12 @@ def test_delete_account_erases_everything(db):
     store.set_alerts(db, u, "a@b.co", True)
     store.record_alerts(db, f"{u}#x", {"perte"})
     store.save_draft(db, u, {"step": 1})
+    auth.create_recovery_code(db, u)
     store.save_plan(db, other, {"mensuel": 9})
     assert auth.delete_account(db, u, "faux") and store.plans(db, u)
     assert auth.delete_account(db, u, PW) == []
     with db.read() as con:
-        for t in (S.plan_versions, S.transactions, S.alert_settings, S.alerts_sent, S.drafts):
+        for t in (S.plan_versions, S.transactions, S.alert_settings, S.alerts_sent, S.drafts, S.recovery_codes):
             assert con.execute(sa.select(sa.func.count()).select_from(t)).scalar() == 0
     assert len(store.plans(db, other)) == 1
 

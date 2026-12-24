@@ -39,6 +39,12 @@ sessions = sa.Table(
     sa.Column("created_at", sa.DateTime, nullable=False, default=utcnow),
     sa.Column("expires_at", sa.DateTime, nullable=False),
 )
+recovery_codes = sa.Table(                                                    # un code par compte, à usage unique
+    "recovery_codes", meta,
+    sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("code_hash", sa.String(64), nullable=False),                   # jamais le code lui-même
+    sa.Column("created_at", sa.DateTime, nullable=False, default=utcnow),
+)
 login_attempts = sa.Table(
     "login_attempts", meta, _pk(),
     sa.Column("username", sa.String(30), nullable=False, index=True),
@@ -131,7 +137,11 @@ def _v1(con: sa.Connection) -> None:
     meta.create_all(con)
 
 
-MIGRATIONS = [_v1]
+def _v2(con: sa.Connection) -> None:
+    recovery_codes.create(con, checkfirst=True)
+
+
+MIGRATIONS = [_v1, _v2]
 
 
 def upgrade(con: sa.Connection) -> int:

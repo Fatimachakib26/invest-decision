@@ -46,6 +46,15 @@ class Accounts:
     def change_password(self, username: str, current: str, new: str, confirm: str) -> list[str]:
         return auth.change_password(self.db, username, current, new, confirm)
 
+    def new_recovery_code(self, username: str) -> str:
+        return auth.create_recovery_code(self.db, username)
+
+    def has_recovery_code(self, username: str) -> bool:
+        return auth.has_recovery_code(self.db, username)
+
+    def reset_password(self, username: str, code: str, new: str, confirm: str) -> list[str]:
+        return auth.reset_password(self.db, username, code, new, confirm)
+
     def delete_account(self, username: str, password: str) -> list[str]:
         return auth.delete_account(self.db, username, password)
 

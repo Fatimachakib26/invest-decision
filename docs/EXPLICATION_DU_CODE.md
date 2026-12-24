@@ -34,6 +34,8 @@ invest-decision/
 ├── config.py                 Couleurs, crises historiques (CRISES), version
 ├── core/                     CALCULS (aucun appel à Streamlit, testables seuls)
 │   ├── market_gateway.py     Sources de cours : Tiingo, Twelve Data, Frankfurter, Yahoo
+│   ├── sec.py                Comptes officiels des sociétés américaines (SEC), chiffre par chiffre
+│   ├── fundamentals.py       Profil d'une société : SEC, sinon Yahoo ; copie locale d'un jour
 │   ├── data_loader.py        Chargement, copies de secours, devises
 │   ├── portfolio.py          Rendement achat-conservation, baisse maximale
 │   └── investor/
@@ -47,7 +49,9 @@ invest-decision/
 │       ├── insights.py       Phrases « À retenir », concentration, frais
 │       ├── market_view.py    Indicateurs de marché (tableau de bord)
 │       ├── planner.py        Résultats, compatibilité et plan (parcours simple et détaillé)
-│       ├── simple_plan.py    Parcours simple : questions et adaptation au risque accepté
+│       ├── simple_plan.py    Parcours simple : questions, noms simples, adaptation au risque accepté
+│       ├── glossary.py       Les mots expliqués : une phrase et un exemple par mot
+│       ├── news.py           Actualités en français (flux RSS des journaux)
 │       ├── accounts.py       Accès des pages au backend
 │       ├── notify.py         Alertes et envoi d'e-mails (SMTP)
 │       └── decision.py       Fiche de décision HTML
@@ -89,7 +93,7 @@ Le choix de garder `core/` sans Streamlit permet de tester chaque calcul avec `p
 
 **Fonctionnement :**
 - **Utilisateur non connecté :** seule `login.py` est accessible, avec `presentation.py`. Les adresses des pages privées (dashboard, journey…) renvoient aussi vers `login.py`. Ainsi, un rechargement de page n'affiche jamais « Page not found ».
-- **Utilisateur connecté :** les pages sont groupées en sections (`Vue d'ensemble`, `Investir`, `Marchés`, `Apprendre`). Elles sont passées à `st.navigation(..., position="hidden")`. La barre du haut (`components/sidebar.py`) les affiche ; sur téléphone, elle devient une barre en bas de l'écran.
+- **Après « Commencer » ou la connexion :** la barre du haut (`components/sidebar.py`) montre Accueil, Mon plan, Placements, Plus et le compte ; sur téléphone, elle devient une barre en bas de l'écran. Pendant les 4 questions, le menu est masqué. Les autres pages sont déclarées dans `app.py` et ouvertes depuis `tools.py`.
 
 **État du parcours :** tout le parcours vit dans un seul dictionnaire, `st.session_state["inv"]` :
 
@@ -155,36 +159,33 @@ Mise en cache une heure (`st.cache_data`), cette fonction :
 
 **Fichier :** `core/investor/profile.py`
 
-**Rôle :** transformer 7 réponses (A, B ou C) en un profil de risque (Prudent, Équilibré ou Dynamique) et en limites concrètes.
+**Rôle :** transformer les réponses en un profil de risque (Prudent, Modéré, Équilibré ou Dynamique) et en limites concrètes.
+Le questionnaire a 4 écrans : le montant, la durée (`horizon`), la baisse acceptée (`compromis`) et l'épargne de
+précaution (`capacite`).
 
-### 4.1 Lecture des réponses — `compute_profile(answers)`
+### 4.1 La règle — `compute_profile(answers)`
 
-La lettre la plus fréquente donne le profil. En cas d'égalité, le plus prudent est retenu (`profile_letter`) :
+Le bon profil est **le plus élevé dont la personne remplit toutes les conditions**. Chaque réponse permet un profil
+maximal ; `compute_profile` retient le plus prudent de ces maximums.
 
-```python
-BY_LETTER = {"A": "conservateur", "B": "equilibre", "C": "agressif"}   # Prudent, Équilibré, Dynamique
-```
-
-« Modéré » n'est pas un résultat du questionnaire : c'est un plan intermédiaire, utilisé quand un plan Équilibré
-dépasse la baisse acceptée. Celle-ci vient de la question 6 (`ACCEPTED_LOSS` : 10, 20 ou 35 %).
-
-### 4.2 Règles de prudence
-
-Des règles peuvent **plafonner** le profil, jamais le relever :
-
-| Réponse A à la question | Plafond |
+| Réponse | Profil maximal |
 |---|---|
-| Durée (moins de 2 ans) | Prudent |
-| Besoin de l'argent (grosse part à tout moment) | Prudent |
-| Épargne de précaution (pas encore) | Équilibré |
-| Baisse de 20 % (je vends) | Équilibré |
+| Baisse acceptée de 10 % / 20 % / 35 % (`ACCEPTED_LOSS`) | Prudent / Équilibré / Dynamique |
+| Argent nécessaire dans moins de 3 ans / 3 ou 4 ans / 5 à 7 ans / 8 ans ou plus | Prudent / Modéré / Équilibré / Dynamique |
+| Pas encore d'épargne de précaution | Modéré |
+| Besoin possible d'une partie de l'argent placé | Équilibré |
 
-Chaque règle appliquée est expliquée en clair (`ProfileResult.plafonds`).
+Les durées viennent de `horizon_conseille`, la durée conseillée de chaque profil (`horizon_answer`).
+
+### 4.2 L'explication affichée — `RULES`, `why_profile`
+
+Chaque règle appliquée est expliquée en clair (`ProfileResult.plafonds`). `simple_plan.why_profile` en fait la phrase du
+résultat, par exemple « Vous acceptez une baisse de 35 %, mais vous n'avez pas encore d'épargne de précaution. »
 
 ### 4.3 Ce que le profil impose — `PROFILES`
 
 Chaque `ProfileDef` fixe les contraintes utilisées par toutes les étapes suivantes :
-- `vol_max` : volatilité visée (7 %, 12 % ou 20 %) ;
+- `vol_max` : volatilité maximale ;
 - `perte_max` : baisse acceptable indicative ;
 - `bornes` : minimum et maximum par classe d'actifs. Exemple pour le profil Modéré : actions de 35 à 65 %, obligations de 25 à 55 % ;
 - `horizon_conseille`.
@@ -192,7 +193,7 @@ Chaque `ProfileDef` fixe les contraintes utilisées par toutes les étapes suiva
 ### 4.4 Aides à la compréhension
 
 - `DONT_KNOW` : pour la réponse « Je ne sais pas », une explication et une réponse **prudente** suggérée, que l'utilisateur doit valider.
-- `influence(result)` : les réponses qui poussent le plus vers la prudence ou vers le risque.
+- `influence(result)` : le profil que chaque réponse permet.
 - `coherence_alerts(...)` : détecte les contradictions. Exemple : la perte déclarée acceptable est de 10 %, mais le profil peut perdre 20 %. L'écart est traduit en montant.
 
 ---
@@ -365,11 +366,11 @@ Le rééchantillonnage par blocs conserve les vraies chutes et l'enchaînement d
 
 **Fichier :** `views/investor/journey.py`
 
-**Rôle :** enchaîner les 9 étapes et appeler les fonctions du cœur avec les bons paramètres :
+**Rôle :** enchaîner les 8 étapes et appeler les fonctions du cœur avec les bons paramètres :
 
 ```python
-LABELS = ["Marché", "Vos réponses", "Votre profil", "Actions", "Stratégies",
-          "Résultats", "Risques", "Actualités", "Décision"]
+LABELS = ["Marché et objectif", "Vos réponses", "Votre profil", "Placements",
+          "Stratégies", "Résultats", "Risques", "Synthèse"]
 [step_market, step_questions, ..., step_decision][step]()
 ```
 
@@ -425,6 +426,7 @@ Ces fonctions traduisent les chiffres en **phrases et en alertes compréhensible
 - Stockage par `backend/` : PostgreSQL si `DATABASE_URL` est défini, sinon SQLite (`data/users/accounts.db`, exclu de Git). Chaque écriture est une **transaction** qui ne touche que les lignes concernées.
 - Sessions de 14 jours : seule l'empreinte du jeton est en base. Cinq échecs en 15 minutes bloquent la connexion.
 - Plans : `save_plan`, `update_plan`, `delete_plan`.
+- Mot de passe oublié : `new_recovery_code` donne un code de secours de 16 caractères, affiché une seule fois ; seule son empreinte est en base (`recovery_codes`). `reset_password` l'accepte une seule fois, avec le même verrouillage que la connexion.
 - Brouillon du parcours : `save_draft`, `draft`, `clear_draft`.
 - Alertes : `set_alerts(username, email, enabled)` (e-mail validé par `EMAIL_RE`) et `alert_subscribers()`.
 
@@ -526,14 +528,15 @@ Tous les textes sont échappés (`html.escape`). Une mention « MODE DÉMO » ap
 - **`components/market_charts.py`** contient les graphiques Plotly :
   - `price_chart` : réticule, base 100, MM50/MM200, panneau de baisse, week-ends masqués ;
   - `sparkline`, `correlation_heatmap`, `bar_ranking`.
-- **`components/example.py`** contient la démonstration guidée en 6 étapes.
-- **`assets/style.css`** définit le design system : variables de couleur, chiffres tabulaires, focus visible au clavier, `prefers-reduced-motion`, version mobile.
+- **`components/example.py`** contient l'exemple pas à pas (Salma, 6 étapes).
+- **`components/simple_ui.py`** contient les éléments des écrans principaux : le grand chiffre, les barres « mal / normalement / bien », l'échelle des profils, la répartition, les mots à définition (`word`), les réponses et l'attente.
+- **`assets/style.css`** définit le design system (émeraude et or champagne ; menthe = hausse, corail = baisse ; étoile à huit branches du zellige) : variables de couleur, chiffres tabulaires, focus visible au clavier, `prefers-reduced-motion`, version mobile.
 
 ---
 
 ## 15. Tests et intégration continue
 
-- **`tests/`** contient 157 tests, tous réussis, dont 56 dans **`tests/test_investor.py`**, consacrés au parcours investisseur. Ils couvrent :
+- **`tests/`** contient plus de 340 tests. **`tests/test_investor.py`** est consacré au parcours investisseur, **`tests/test_app.py`** à l'application réelle (toutes les pages du laboratoire, actualisation, dates, lancement). Ils couvrent :
   - le profil et ses plafonds ;
   - les contraintes de l'optimiseur (somme des poids, bornes par classe, plafonds) ;
   - l'absence de biais d'anticipation dans les tests décalés ;

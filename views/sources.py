@@ -21,15 +21,17 @@ with tabs[0]:
     with st.container(border=True):
         section("Source de chaque série", source_text(bundle))
         st.dataframe(pd.DataFrame({
-            "Origine": {t: {"live": "Yahoo Finance (direct)", "cache": "Copie locale (Yahoo indisponible)",
+            "Origine": {t: {"live": raw.providers.get(t, "—"), "cache": f"Copie locale ({raw.providers.get(t, '—')})",
                             "missing": "Indisponible"}[s_] for t, s_ in raw.source.items()},
             "Devise": {t: raw.currencies.get(t) or "—" for t in raw.source},
             "Téléchargé le": {t: raw.fetched_at[t].strftime("%d/%m/%Y %H:%M") if t in raw.fetched_at else "—" for t in raw.source},
         }), width="stretch")
-        st.markdown("- **Bibliothèque** : `yfinance`, fonction `download(..., auto_adjust=True)` : cours de clôture "
-                    "**ajustés** des dividendes et des divisions d'actions.\n"
+        st.markdown("- **Ordre des sources** : Tiingo, puis Twelve Data (si une clé est configurée), puis Yahoo Finance. "
+                    "Cours de clôture **ajustés** des dividendes et des divisions d'actions.\n"
                     "- **Fuseau horaire** : dates de séance normalisées sans heure ni fuseau (clôture de chaque marché).\n"
-                    "- **Profil et fondamentaux** : `yfinance.Ticker.info`, lus le jour de la consultation (non historisés).")
+                    "- **Comptes des sociétés** : base officielle EDGAR de la SEC (rapports 10-K et 10-Q), sinon Yahoo Finance. "
+                    "Les 12 derniers mois = dernier exercice + trimestres publiés depuis − mêmes trimestres de l'année "
+                    "précédente ; divisions d'actions corrigées ; un chiffre non vérifiable reste vide.")
     with st.container(border=True):
         section("Traitements appliqués, dans l'ordre")
         c = bundle.clean

@@ -146,7 +146,7 @@ with tabs[1]:
                 sens = sens.where(sens.abs() > 1e-5, 0.0)   # supprime le bruit numérique
                 zmax = max(float(sens.abs().max().max()) * 100, 1.0)
                 fig = go.Figure(go.Heatmap(z=sens.values * 100, x=sens.columns, y=sens.index, zmid=0, zmin=-zmax, zmax=zmax,
-                                           colorscale=[[0, "#E879C9"], [0.5, "#19161F"], [1, "#ECD9FF"]],
+                                           colorscale=[[0, "#FF9277"], [0.5, "#133D2E"], [1, "#F6E7C1"]],
                                            text=[[f"{v:+.1f}".replace(".", ",") for v in row] for row in sens.values * 100],
                                            texttemplate="%{text}", hovertemplate="%{y}<br>%{x} : %{z:+.1f} points<extra></extra>",
                                            colorbar=dict(title="points", thickness=10)))
@@ -204,7 +204,7 @@ with tabs[2]:
             mt.columns = [MONTHS[c - 1] if isinstance(c, (int, np.integer)) else c for c in mt.columns]
             z = mt.values * 100
             fig = go.Figure(go.Heatmap(z=z, x=list(mt.columns), y=[str(y) for y in mt.index], zmid=0,
-                                       colorscale=[[0, "#E879C9"], [0.5, "#19161F"], [1, "#B57CFF"]],
+                                       colorscale=[[0, "#FF9277"], [0.5, "#133D2E"], [1, "#63D9A4"]],
                                        text=[["" if np.isnan(v) else f"{v:+.1f}".replace(".", ",") for v in row] for row in z],
                                        texttemplate="%{text}", hovertemplate="%{y} · %{x} : %{z:+.2f} %<extra></extra>",
                                        colorbar=dict(title="%", thickness=10)))
@@ -300,6 +300,14 @@ with tabs[5]:
                 f"annoncé contre {pct(real['rendement_annualise'].valeur, 1)} réalisé.")
 
 # ------------------------------------------------------------------ Gérer la bibliothèque
+def _normalize(weights: dict[str, float]) -> None:
+    """Avant l'affichage des champs : Streamlit refuse de modifier un champ déjà affiché."""
+    pct_of = {a: round(100 * v, 2) for a, v in lib.normalize(weights).items()}
+    big = max(pct_of, key=pct_of.get)
+    pct_of[big] = round(pct_of[big] + 100 - sum(pct_of.values()), 2)      # l'arrondi ne change pas la somme
+    st.session_state.update({f"cb_{a}": v for a, v in pct_of.items()})
+
+
 with tabs[6]:
     custom = st.session_state.setdefault("library_custom", {})
     lo, hi = params.weight_min, params.weight_max
@@ -311,10 +319,7 @@ with tabs[6]:
         wts = {a: v / 100 for a, v in vals.items()}
         total = sum(wts.values())
         st.markdown(f"**Somme : {pct(total, 1)}**" + (" ✅" if abs(total - 1) < 1e-6 else " — doit valoir 100 %"))
-        if st.button("Normaliser à 100 %", key="cb_norm") and total > 0:
-            for a, v in lib.normalize(wts).items():
-                st.session_state[f"cb_{a}"] = round(100 * v, 2)
-            st.rerun()
+        st.button("Normaliser à 100 %", key="cb_norm", disabled=total <= 0, on_click=_normalize, args=(wts,))
         new_name = st.text_input("Nom du portefeuille", key="cb_name", placeholder="ex. Mon allocation prudente")
         if st.button("💾 Enregistrer", key="cb_save"):
             errs = lib.validate(wts, lo, hi, tol=1e-3) + ([] if new_name.strip() else ["Donnez un nom au portefeuille."])

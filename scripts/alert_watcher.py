@@ -1,13 +1,13 @@
 """
 Surveillance des plans : vérifie les alertes chaque minute et envoie un e-mail dès qu'une nouvelle apparaît.
 
-Lancement (depuis le dossier QuantInvest_Pro, SMTP configuré dans l'environnement) :
+Lancement (depuis le dossier du projet, SMTP configuré dans l'environnement) :
     python scripts/alert_watcher.py            # tourne en continu, vérification toutes les 60 s
     python scripts/alert_watcher.py --once     # une seule vérification (pour cron)
     python scripts/alert_watcher.py --test moi@exemple.com   # envoie un e-mail de test
 
-Les cours Yahoo Finance sont relus toutes les --refresh minutes (5 par défaut) : les marchés ne bougent
-pas assez en une minute pour justifier plus, et Yahoo limite les requêtes trop fréquentes.
+Les cours sont relus toutes les --refresh minutes (5 par défaut) : les marchés ne bougent pas assez en une
+minute pour justifier plus, et les fournisseurs limitent les requêtes trop fréquentes.
 """
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def check_once(refresh_min: int = 5, log: AlertLog | None = None, accounts: Acco
             m = MARKETS[plan["marche_code"]]
             names = {t: m.asset(t).nom for t in plan["poids"] if t in m.tickers}
             active = plan_alerts(plan, cache[k], names)
-            key = f"{user}#{plan['enregistre_le']}"
+            key = f"{user}#{plan.get('id') or plan['enregistre_le']}"
             new = log.new_alerts(key, active)
             if new:
                 try:

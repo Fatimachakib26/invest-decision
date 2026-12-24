@@ -164,3 +164,17 @@ def risk_report(r: pd.Series, amount: float) -> dict:
     return {"var_mois": float(m.quantile(0.05)), "pire_mois": float(m.min()), "date_pire_mois": m.idxmin(),
             "drawdown": dd, "perte_drawdown": amount * dd, "crises": pd.DataFrame(crises),
             "debut": r.index[0], "fin": r.index[-1]}
+
+
+def annual_rate(initial: float, monthly: float, years: int, final: float) -> float:
+    """Rendement annuel équivalent : le taux qui mène des versements à la valeur finale.
+
+    Chaque versement ne travaille qu'à partir de sa date : diviser le gain total par la durée le sous-estimerait."""
+    def value(rate: float) -> float:
+        g = (1 + rate) ** (1 / 12)
+        return initial * g ** (12 * years) + monthly * sum(g ** (12 * years - k) for k in range(12 * years))
+    low, high = -0.95, 1.0
+    for _ in range(60):
+        mid = (low + high) / 2
+        low, high = (mid, high) if value(mid) < final else (low, mid)
+    return (low + high) / 2

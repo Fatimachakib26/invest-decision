@@ -19,13 +19,16 @@ offrent-ils de meilleures performances qu'un portefeuille
 
 ## Fonctionnalités
 
-- Détermination du profil investisseur.
+- Profil investisseur en 4 questions, avec la raison du profil obtenu.
+- Résultat lisible sans connaissances : capital investi, gain, rendement (ROI), risque, chaque mot expliqué.
 - Analyse des données financières.
 - Optimisation de portefeuille.
 - Calcul des indicateurs de performance et de risque.
 - Construction de la frontière efficiente.
 - Comparaison des stratégies d'investissement.
 - Simulation et suivi de portefeuille.
+- Comptes avec mot de passe, code de secours et données exportables.
+- Espace expert (menu Plus) : laboratoire Markowitz, frontière efficiente, test rétrospectif, risques, indicateurs.
 
 ## Méthodologie
 
@@ -52,6 +55,7 @@ offrent-ils de meilleures performances qu'un portefeuille
 
 | Élément | Description |
 |---|---|
+| lancer.py | Lancement comme application de bureau (Windows, Mac, Linux) |
 | app.py | Point d'entrée de l'application |
 | config.py | Paramètres de configuration |
 | core/ | Calculs financiers et optimisation |
@@ -59,17 +63,41 @@ offrent-ils de meilleures performances qu'un portefeuille
 | components/ | Composants de l'interface |
 | views/ | Pages de l'application |
 | assets/ | Ressources graphiques |
+| static/ | Icônes et manifeste de l'application installable |
 | tests/ | Tests automatisés |
 | docs/ | Documentation |
 
 ## Installation
 
-Prérequis : Python 3.10 ou supérieur.
+Prérequis : Python 3.11 ou supérieur ([python.org](https://www.python.org/downloads/)).
+
+**Windows** : double-cliquez sur `Lancer Invest Decision.bat`.
+**Mac** : double-cliquez sur `Lancer Invest Decision.command`.
+
+La première fois, les dépendances s'installent dans le dossier `.venv` du projet (quelques minutes). L'application
+s'ouvre ensuite dans sa propre fenêtre ; fermer la fenêtre l'arrête.
 
 ```bash
+python lancer.py               # la même chose depuis un terminal
+python lancer.py --raccourci   # Windows : icône sur le Bureau
+python lancer.py --reseau      # accessible aussi depuis un téléphone du même Wi-Fi
+```
+
+Pour le développement :
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Mac et Linux : source .venv/bin/activate
 pip install -r requirements.txt
 streamlit run app.py
 ```
+
+Les cours viennent de Yahoo Finance et de Frankfurter, les comptes des sociétés américaines de la SEC, le régulateur
+américain (`core/sec.py`). Tout fonctionne sans clé. Pour aller plus loin, copiez `.streamlit/secrets.toml.example` vers
+`.streamlit/secrets.toml` et remplissez ce que vous voulez : votre e-mail de contact pour la SEC, une clé Tiingo ou
+Twelve Data. Ce fichier reste sur votre ordinateur : il n'est jamais envoyé sur GitHub.
+
+Les comptes sont enregistrés sur l'ordinateur (`data/users/`), ou dans PostgreSQL si `DATABASE_URL` est défini.
 
 ## Tests
 

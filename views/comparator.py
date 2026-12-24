@@ -62,10 +62,10 @@ for k in keys:
     if v.notna().sum() < 2 or (k not in HIGHER and k not in LOWER):
         continue
     best, worst = (v.idxmax(), v.idxmin()) if k in HIGHER else (v.idxmin(), v.idxmax())
-    styles.loc[best, col] = "color:#B57CFF;font-weight:700"
-    styles.loc[worst, col] = "color:#E879C9"
+    styles.loc[best, col] = "color:#63D9A4;font-weight:700"
+    styles.loc[worst, col] = "color:#FF9277"
 with st.container(border=True):
-    section(f"Tableau des indicateurs — {sel.label}", "Mauve : meilleure valeur · orchidée : moins bonne · neutre pour bêta et corrélation")
+    section(f"Tableau des indicateurs — {sel.label}", "Vert menthe : meilleure valeur · corail : moins bonne · neutre pour bêta et corrélation")
     st.dataframe(txt_tab.T.style.apply(lambda _: styles.T, axis=None), width="stretch", height=760)
     c1, c2, c3 = st.columns([1.2, 1.2, 1])
     k_sel = c1.selectbox("ⓘ D'où vient ce chiffre ? — indicateur", keys, format_func=lambda k: META[k]["nom"], key="cmp_k")
@@ -99,7 +99,7 @@ with c1, st.container(border=True):
         fig.add_trace(go.Scatterpolar(r=vals, theta=cats, name=n, line=dict(color=colors[n], width=2), fill="toself",
                                       opacity=0.55, hovertemplate=f"<b>{n}</b><br>%{{theta}} : %{{r:.2f}}<extra></extra>"))
     fig.update_layout(height=420, polar=dict(bgcolor="rgba(0,0,0,0)", radialaxis=dict(range=[0, 1], showticklabels=False,
-                      gridcolor="#221F2B"), angularaxis=dict(gridcolor="#221F2B")),
+                      gridcolor="#1D4C3A"), angularaxis=dict(gridcolor="#1D4C3A")),
                       legend=dict(orientation="h", y=-0.1, yanchor="top", xanchor="left", x=0), margin=dict(l=30, r=30, t=20, b=10))
     st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
     score = pd.DataFrame(axes).mean(axis=1).sort_values(ascending=False)
@@ -132,7 +132,7 @@ corr = pd.DataFrame(pr).corr()
 with c1, st.container(border=True):
     section("Corrélation des portefeuilles entre eux")
     st.plotly_chart(go.Figure(go.Heatmap(z=corr.values, x=names, y=names, zmin=0, zmax=1,
-                                         colorscale=[[0, "#19161F"], [0.6, "#4A3569"], [1, "#B57CFF"]],
+                                         colorscale=[[0, "#133D2E"], [0.6, "#5A5230"], [1, "#E3C17A"]],
                                          text=[[f"{v:.2f}".replace(".", ",") for v in r_] for r_ in corr.values],
                                          texttemplate="%{text}", hovertemplate="%{y} / %{x} : %{z:.2f}<extra></extra>"))
                     .update_layout(height=360, margin=dict(l=10, r=10, t=10, b=10), yaxis=dict(autorange="reversed")),
@@ -146,7 +146,7 @@ for a in names:
 with c2, st.container(border=True):
     section("Test de Memmel : p-valeurs par paire", "Rouge : p < 0,05, différence de Sharpe significative")
     st.dataframe(pv.map(lambda v: "—" if pd.isna(v) else num(v, 3)).style.apply(
-        lambda col: ["color:#E879C9;font-weight:700" if (not pd.isna(pv.loc[i, col.name]) and pv.loc[i, col.name] < 0.05) else ""
+        lambda col: ["color:#FF9277;font-weight:700" if (not pd.isna(pv.loc[i, col.name]) and pv.loc[i, col.name] < 0.05) else ""
                      for i in col.index], axis=0), width="stretch")
 best = num_tab["Ratio de Sharpe"].idxmax()
 n_sig = int((pv < 0.05).sum().sum() / 2)
@@ -194,4 +194,4 @@ with c2, st.container(border=True):
         st.session_state["cmp_report_html"] = html_doc
     if st.session_state.get("cmp_report_html"):
         st.download_button("⬇️ Télécharger le rapport (HTML)", st.session_state["cmp_report_html"].encode("utf-8"),
-                           "rapport_quantinvest.html", "text/html", width="stretch", key="cmp_report_dl")
+                           "rapport_invest_decision.html", "text/html", width="stretch", key="cmp_report_dl")

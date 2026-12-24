@@ -18,7 +18,7 @@ def test_score_and_compatibility_are_bounded_and_explained():
     assert 0 <= o.score <= 100 and 0 <= o.compatibilite <= 100
     assert sum(mx for _, _, mx, _ in o.controles) == 100
     assert any("change" in v for v in o.a_verifier)
-    assert o.vigilance[-1].startswith("Incertitude")          # toujours rappelée
+    assert o.vigilance[-1].startswith("Son rendement futur est inconnu")          # toujours rappelée
     assert o.evaluation in ("Intéressante à étudier", "À approfondir", "Peu adaptée à votre profil", "Non évaluable")
 
 
@@ -26,7 +26,7 @@ def test_missing_per_is_not_invented():
     o = O.assess("A", "A", _series(), "modere", 10, "actions", "disponible", 90, pe=None, type_="Action")
     assert o.sous_notes["Valorisation"] is None
     assert "Valorisation" in o.manquantes
-    assert any("PER" in v for v in o.a_verifier)
+    assert any("résultats publiés" in v for v in o.a_verifier)
 
 
 def test_short_history_is_not_evaluable():
@@ -77,7 +77,8 @@ def test_demo_profile_never_exceeds_accepted_loss_when_possible():
         p = PROFILES[_profile(loss, 10)]
         if acc >= PROFILES["conservateur"].perte_max:
             assert p.perte_max <= acc, (loss, p.cle)
-    assert _profile("15 %", 10) == "modere"            # 15 % acceptés → Modéré (12 %), plus Équilibré (20 %)
+    assert [_profile("20 %", y) for y in (3, 5, 20)] == ["modere", "equilibre", "equilibre"]     # même règle que « Mon plan »
+    assert [_profile("35 %", y) for y in (5, 8)] == ["equilibre", "agressif"]
 
 
 def test_demo_data_quality_is_not_scored():
@@ -91,7 +92,7 @@ def test_four_answers_cover_profile_gains_losses_checks():
     o = O.assess("A", "A", _series(0.0004, 0.015), "modere", 10, "actions", "simulation", 90,
                  asset_ccy="USD", investor_ccy="MAD")
     a = O.four_answers(o, 0.05, 10000.0, lambda v: f"{v:.0f}")
-    assert [x["question"][:8] for x in a] == ["Correspo", "Quels ga", "Quelles ", "Que véri"]
+    assert [x["question"].split(" ")[1] for x in a] == ["à", "rendement", "risque", "vérifier"]
     assert a[2]["etat"] == "alerte"                    # pire baisse > 5 % acceptés
     assert "8 fois sur 10" in a[1]["detail"]
     assert o.etranger

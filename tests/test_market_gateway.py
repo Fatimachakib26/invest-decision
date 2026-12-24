@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 import core.market_gateway as G
+from core import yahoo
 from core.data_loader import PriceCache, load_prices
 
 START, END = date(2024, 1, 1), date(2024, 1, 5)
@@ -37,6 +38,45 @@ def web(monkeypatch):
                                                                       for d in reversed(DAYS)]})
     hosts["frankfurter"] = lambda *a: Resp([{"date": d, "base": "EUR", "quote": "MAD", "rate": 10.8} for d in DAYS])
     return calls, hosts
+
+
+# ------------------------------------------------------------------ accès direct à Yahoo
+def _chart(adj=(90.0, 91.0, None, 92.0), tz="America/New_York"):
+    stamps = [int(pd.Timestamp(d + " 09:30", tz=tz).timestamp()) for d in ("2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05")]
+    return {"chart": {"result": [{"meta": {"exchangeTimezoneName": tz, "currency": "USD"}, "timestamp": stamps,
+                                  "indicators": {"quote": [{"close": [100, 101, 102, 103]}], "adjclose": [{"adjclose": list(adj)}]}}]}}
+
+
+def test_direct_yahoo_reads_adjusted_closes_on_the_right_day():
+    s = yahoo.parse_chart(_chart()["chart"]["result"][0])
+    assert list(s) == [90.0, 91.0, 92.0]                             # ajustés, valeur manquante ignorée
+    assert list(s.index.strftime("%Y-%m-%d")) == ["2024-01-02", "2024-01-03", "2024-01-05"]
+    # Minuit à Londres en été = 23 h la veille en temps universel : la date reste celle de la place
+    r = _chart()["chart"]["result"][0] | {"timestamp": [int(pd.Timestamp("2024-07-01", tz="Europe/London").timestamp())],
+                                          "meta": {"exchangeTimezoneName": "Europe/London"},
+                                          "indicators": {"quote": [{"close": [1.07]}]}}
+    assert list(yahoo.parse_chart(r).index.strftime("%Y-%m-%d")) == ["2024-07-01"]
+
+
+def test_yfinance_is_only_asked_for_what_direct_access_missed(monkeypatch):
+    import core.data_loader as L
+    asked = []
+
+    def get(path, params):
+        if "BAD" in path:
+            raise yahoo.requests.ConnectionError("bloqué")
+        return _chart()
+
+    def backup(tickers, start, end):
+        asked.append(tickers)
+        return pd.DataFrame({"BAD": [5.0]}, index=pd.to_datetime(["2024-01-02"]))
+    monkeypatch.setattr(yahoo, "_get", get)
+    monkeypatch.setattr(L, "yfinance_download", backup)
+    df = L.yahoo_download(["SPY", "BAD"], START, END)
+    assert asked == [["BAD"]] and list(df.columns) == ["SPY", "BAD"]
+    assert df["SPY"].dropna().tolist() == [90.0, 91.0, 92.0] and df["BAD"].dropna().tolist() == [5.0]
+    L.yahoo_download(["SPY"], START, END)
+    assert len(asked) == 1
 
 
 def no_yahoo(tickers, start, end):
@@ -171,3 +211,35 @@ def test_recent_official_rate_preferred_to_yahoo(tmp_path):
     assert md.prices["EURMAD=X"].iloc[-1] == 11.06 and md.providers["EURMAD=X"] == "Frankfurter"
     late = load_prices(["EURMAD=X"], date(2026, 12, 1), date(2027, 1, 20), downloader=source("Yahoo Finance", 10.7), **kw)
     assert late.providers["EURMAD=X"] == "Yahoo Finance"
+
+
+# ------------------------------------------------------------------ actualités
+RSS = """<?xml version="1.0"?><rss><channel>
+<item><title> Taux : ce qui change </title><link>https://exemple.ma/a</link><pubDate>Wed, 23 Dec 2026 10:00:00 +0100</pubDate></item>
+<item><title>Sans date</title><link>https://exemple.ma/b</link></item>
+<item><title>Lien dangereux</title><link>javascript:alert(1)</link><pubDate>Wed, 23 Dec 2026 10:00:00 GMT</pubDate></item>
+</channel></rss>"""
+
+
+def test_news_feed_keeps_only_complete_and_safe_articles():
+    from core.investor.news import parse
+    items = parse(RSS.encode(), "Exemple")
+    assert [(x["titre"], x["lien"], str(x["date"])) for x in items] == [
+        ("Taux : ce qui change", "https://exemple.ma/a", "2026-12-23 09:00:00")]
+    with pytest.raises(ValueError):
+        parse(b'<!DOCTYPE r [<!ENTITY a "x">]><rss/>', "Exemple")
+
+
+def test_news_survives_a_silent_newspaper(monkeypatch):
+    import requests
+
+    from core.investor import news
+
+    def get(url, **kw):
+        if "hespress" in url:
+            raise requests.ConnectionError("hors ligne")
+        r = requests.Response()
+        r.status_code, r._content = 200, RSS.encode()
+        return r
+    monkeypatch.setattr(news.requests, "get", get)
+    assert {x["editeur"] for x in news.latest("Économie au Maroc")} == {"Médias24", "Challenge"}

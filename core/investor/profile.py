@@ -1,48 +1,33 @@
 """
-Questionnaire d'évaluation du profil d'investisseur (7 questions, réponses A, B ou C) et calcul du profil.
+Questionnaire du profil d'investisseur (réponses A, B ou C) et calcul du profil.
 
-Grille de lecture : la lettre la plus fréquente donne le profil.
-  majorité de A → Prudent ; majorité de B → Équilibré ; majorité de C → Dynamique.
-  En cas d'égalité, le profil le plus prudent est retenu.
-Des règles de prudence peuvent ensuite PLAFONNER le profil (jamais le relever) :
-  - argent nécessaire dans moins de 2 ans, ou retrait important possible à tout moment → Prudent au maximum ;
-  - pas d'épargne de précaution, ou vente en cas de forte baisse → Équilibré au maximum.
-Le niveau « Modéré » n'est pas un résultat du questionnaire : c'est un plan intermédiaire, proposé quand un plan
-Équilibré dépasse la baisse acceptée ou quand l'investisseur demande moins de risque.
+Quatre écrans au plus : le montant, puis les trois questions ci-dessous.
+Le bon profil est le plus élevé dont la personne remplit TOUTES les conditions, telles que définies dans PROFILES :
+  - la baisse acceptée (10 %, 20 %, 35 %) couvre la baisse possible du profil ;
+  - la durée atteint le nombre d'années conseillé pour le profil (2, 3, 5 ou 8 ans) ;
+  - l'épargne de précaution le permet : sans elle, Modéré au maximum ; si une partie de l'argent peut devenir
+    nécessaire, Équilibré au maximum.
+Chaque réponse donne donc un profil maximal, et la plus prudente décide. Rien n'est réparti pour « varier » les titres.
 """
 from __future__ import annotations
 
-from collections import Counter
 from dataclasses import dataclass
 
-LETTERS = "ABC"
-# (clé, question, [réponse A, réponse B, réponse C])
+LETTERS = "ABCD"
+# (clé, question, réponses de la plus prudente à la plus favorable). La durée est saisie en années : voir horizon_answer
 QUESTIONS = [
-    ("horizon", "Dans combien de temps aurez-vous besoin de la majorité de cet argent ?",
-     ["Moins de 2 ans, ou imprévu", "Entre 2 et 5 ans : projet à moyen terme",
-      "Plus de 5 ans : patrimoine, retraite"]),
-    ("objectif", "Quel est votre objectif principal ?",
-     ["Préserver mon capital avant tout", "Équilibrer sécurité et rendement régulier",
-      "Maximiser la croissance du capital sur la durée"]),
-    ("reaction", "Votre placement baisse de 20 % en quelques mois. Que faites-vous ?",
-     ["Je vends pour limiter les pertes", "J'attends en surveillant, sans trop toucher",
-      "J'en profite pour renforcer, si mes convictions tiennent"]),
-    ("capacite", "Avez-vous une épargne de précaution ?",
-     ["Pas encore", "Oui, et mes revenus sont stables",
-      "Oui, avec une forte capacité d'épargne et peu de besoins à court terme"]),
-    ("connaissance", "Connaissez-vous les placements ?",
-     ["Je débute : je préfère du simple et encadré", "Notions de base : fonds (OPCVM), obligations, actions",
-      "À l'aise avec la volatilité, la diversification et le suivi régulier"]),
-    ("compromis", "Quel compromis entre rendement et risque préférez-vous ?",
-     ["Rendement faible, risque minime", "Rendement modéré, variations mesurées",
-      "Rendement potentiel élevé, fortes variations"]),
-    ("liquidite", "Pourriez-vous avoir besoin de retirer cet argent en cours de route ?",
-     ["Oui, une grosse part à tout moment", "Des retraits partiels, mais pas urgents",
-      "Non, il peut rester placé à long terme"]),
+    ("horizon", "Dans combien d'années aurez-vous besoin de cet argent ?",
+     ["Moins de 3 ans", "3 ou 4 ans", "5 à 7 ans", "8 ans ou plus"]),
+    ("compromis", "Quelle baisse pouvez-vous supporter sans vendre ?",
+     ["Je veux surtout protéger mon capital", "J'accepte des hauts et des bas pour un meilleur rendement",
+      "J'accepte de fortes baisses pour viser le rendement le plus élevé"]),
+    ("capacite", "Avez-vous une épargne de précaution à côté ?",
+     ["Pas encore", "Oui, mais je pourrais avoir besoin d'une partie de l'argent placé",
+      "Oui, et l'argent placé peut rester investi"]),
 ]
 ORDER = ["conservateur", "modere", "equilibre", "agressif"]
 BY_LETTER = {"A": "conservateur", "B": "equilibre", "C": "agressif"}
-# Baisse maximale acceptée, déclarée à la question « compromis » (affichée dans chaque réponse)
+# Baisse maximale acceptée, déclarée à la question « compromis » (affichée dans chaque réponse) : elle donne le profil
 ACCEPTED_LOSS = [0.10, 0.20, 0.35]
 
 
@@ -74,7 +59,7 @@ PROFILES = {
         "Protéger le capital et rester disponible.",
         0.05, 0.08, {"actions": (0.0, 0.15), "obligations": (0.30, 0.85), "or": (0.0, 0.10), "immobilier": (0.0, 0.05),
                     "monetaire": (0.0, 0.60)},
-        2, "faible et stable", "majorité de A"),
+        2, "faible et stable", "baisse de 10 % au plus"),
     "modere": ProfileDef(
         "modere", "Modéré",
         "Recherche d'un rendement légèrement supérieur à l'inflation avec une prise de risque limitée. Majorité "
@@ -82,7 +67,7 @@ PROFILES = {
         "Battre l'inflation en limitant les variations.",
         0.08, 0.12, {"actions": (0.15, 0.30), "obligations": (0.40, 0.80), "or": (0.0, 0.15), "immobilier": (0.0, 0.05),
                     "monetaire": (0.0, 0.40)},
-        3, "modéré", "plan intermédiaire"),
+        3, "modéré", "baisse de 20 % au plus, et 3 ou 4 ans devant soi ou pas d'épargne de précaution"),
     "equilibre": ProfileDef(
         "equilibre", "Équilibré",
         "Acceptation des fluctuations à moyen terme pour dynamiser l'épargne. Répartition généralement partagée "
@@ -90,7 +75,7 @@ PROFILES = {
         "Faire croître l'épargne en limitant les fortes baisses.",
         0.12, 0.20, {"actions": (0.40, 0.60), "obligations": (0.30, 0.55), "or": (0.0, 0.15), "immobilier": (0.0, 0.10),
                     "monetaire": (0.0, 0.20)},
-        5, "moyen", "majorité de B"),
+        5, "moyen", "baisse de 20 % au plus"),
     "agressif": ProfileDef(
         "agressif", "Dynamique / Agressif",
         "Forte tolérance à la volatilité et horizon long. Portefeuille majoritairement investi en actions, ETF, "
@@ -98,32 +83,40 @@ PROFILES = {
         "Maximiser la croissance du capital sur 10 ans ou plus.",
         0.20, 0.35, {"actions": (0.70, 1.00), "obligations": (0.0, 0.25), "or": (0.0, 0.10), "immobilier": (0.0, 0.10),
                     "monetaire": (0.0, 0.10)},
-        8, "élevé mais irrégulier", "majorité de C"),
+        8, "élevé mais irrégulier", "baisse de 35 % au plus"),
 }
 
 
 @dataclass
 class ProfileResult:
-    lettre: str                  # lettre la plus fréquente (la plus prudente en cas d'égalité)
-    compte: dict                 # {"A": n, "B": n, "C": n}
-    profil_brut: str             # d'après la seule grille de lecture
+    lettre: str                  # réponse à la question sur la baisse acceptée
+    profil_brut: str             # d'après la seule baisse acceptée
     profil: str                  # après règles de prudence
     contributions: list          # (question, réponse, lettre)
     plafonds: list               # règles de prudence appliquées (texte)
 
     @property
     def detail(self) -> str:
-        n = self.compte[self.lettre]
-        return f"{n} réponse{'s' if n > 1 else ''} {self.lettre} sur {len(QUESTIONS)}"
+        return f"baisse acceptée de {ACCEPTED_LOSS[LETTERS.index(self.lettre)] * 100:.0f} %"
 
 
-def profile_letter(count: dict) -> str:
-    """Lettre majoritaire ; à égalité, la plus prudente."""
-    return max(LETTERS, key=lambda x: (count.get(x, 0), -LETTERS.index(x)))
+# Conditions non remplies : (question, réponse, profil maximal, explication)
+RULES = [
+    ("horizon", 0, "conservateur", "Vous aurez besoin de cet argent dans moins de 3 ans : il n'aurait pas le temps de "
+                                   "remonter après une baisse."),
+    ("horizon", 1, "modere", "Vous aurez besoin de cet argent dans moins de 5 ans : c'est trop court pour un profil "
+                             "Équilibré."),
+    ("horizon", 2, "equilibre", "Vous aurez besoin de cet argent dans moins de 8 ans : c'est trop court pour un profil "
+                                "Dynamique."),
+    ("capacite", 0, "modere", "Vous n'avez pas encore d'épargne de précaution : un imprévu pourrait vous obliger à vendre "
+                              "au mauvais moment."),
+    ("capacite", 1, "equilibre", "Vous pourriez avoir besoin d'une partie de cet argent : il faudrait peut-être vendre "
+                                 "pendant une baisse."),
+]
 
 
 def compute_profile(answers: dict[str, int]) -> ProfileResult:
-    """`answers` : clé de question → indice de la réponse choisie (0 = A, 1 = B, 2 = C)."""
+    """`answers` : clé de question → indice de la réponse choisie (0 = A, la plus prudente)."""
     missing = [q for q, *_ in QUESTIONS if q not in answers]
     if missing:
         raise ValueError(f"Questions sans réponse : {', '.join(missing)}.")
@@ -133,47 +126,29 @@ def compute_profile(answers: dict[str, int]) -> ProfileResult:
         if not 0 <= idx < len(opts):
             raise ValueError(f"Réponse invalide pour « {label} ».")
         contributions.append((label, opts[idx], LETTERS[idx]))
-    found = Counter(x for *_, x in contributions)
-    count = {x: found[x] for x in LETTERS}
-    letter = profile_letter(count)
+    letter = LETTERS[answers["compromis"]]
     brut = BY_LETTER[letter]
-    rank, caps = ORDER.index(brut), []
-    rules = [("horizon", "conservateur", "Vous aurez besoin de cet argent dans moins de 2 ans : profil limité à Prudent "
-                                         "(pas le temps de récupérer après une baisse)."),
-             ("liquidite", "conservateur", "Vous pourriez retirer une grosse part à tout moment : profil limité à Prudent "
-                                           "(il faudrait peut-être vendre pendant une baisse)."),
-             ("capacite", "equilibre", "Vous n'avez pas encore d'épargne de précaution : profil limité à Équilibré."),
-             ("reaction", "equilibre", "Vous vendriez après une forte baisse : profil limité à Équilibré (vendre pendant "
-                                       "une baisse transforme une perte temporaire en perte définitive).")]
-    for key, limit, text in rules:
-        if answers[key] == 0 and rank > ORDER.index(limit):
-            rank = ORDER.index(limit)
-            caps.append(text)
-    return ProfileResult(letter, count, brut, ORDER[rank], contributions, caps)
+    applied = [(limit, text) for key, idx, limit, text in RULES
+               if answers[key] == idx and ORDER.index(limit) < ORDER.index(brut)]
+    retained = min([brut, *(limit for limit, _ in applied)], key=ORDER.index)
+    return ProfileResult(letter, brut, retained, contributions, [text for _, text in applied])
 
 
 def horizon_answer(years: int) -> int:
-    """Durée saisie (années) → réponse à la question « horizon »."""
-    return 0 if years < 2 else 1 if years <= 5 else 2
+    """Durée saisie (années) → réponse à la question « horizon » : le profil le plus élevé dont la durée conseillée est atteinte."""
+    return max(sum(years >= PROFILES[k].horizon_conseille for k in ORDER) - 1, 0)
 
 
 # « Je ne sais pas » : explication simple + réponse PRUDENTE suggérée (l'utilisateur doit la valider)
 DONT_KNOW = {
-    "objectif": ("Si vous voulez surtout ne pas perdre d'argent, l'objectif est de préserver votre capital.", 0),
-    "reaction": ("La plupart des débutants vendent pendant une forte baisse, souvent au pire moment. En cas de "
-                 "doute, choisissez la première réponse.", 0),
-    "capacite": ("L'épargne de précaution couvre 3 à 6 mois de dépenses et reste disponible sur un compte. Si vous "
-                 "n'êtes pas certain de l'avoir, répondez « Pas encore ».", 0),
-    "connaissance": ("Si vous n'avez jamais acheté d'actions, d'obligations ou de fonds (OPCVM, ETF), choisissez la "
-                     "première réponse.", 0),
     "compromis": ("Imaginez que vos 10 000 MAD affichent 8 000 MAD après un an. Si cela vous empêcherait de dormir ou "
                   "vous ferait tout vendre, choisissez la première réponse.", 0),
-    "liquidite": ("Pensez aux dépenses déjà prévues : logement, études, mariage, santé. En cas de doute, considérez que "
-                  "vous pourriez en avoir besoin.", 0),
+    "capacite": ("L'épargne de précaution couvre 3 à 6 mois de dépenses et reste disponible sur un compte. Si vous "
+                 "n'êtes pas certain de l'avoir, répondez « Pas encore ».", 0),
 }
 
 
-ANSWERS_VERSION = 2               # 2 : questionnaire de 7 questions A/B/C
+ANSWERS_VERSION = 3               # 3 : le montant et trois questions A/B/C (2 : sept questions)
 KEPT = ("market", "currency", "residence", "initial", "monthly", "horizon")
 
 
@@ -193,9 +168,16 @@ LIMITS = ("Ce profil est une **estimation** tirée de vos réponses, pas un diag
 
 
 def influence(result: ProfileResult) -> list[tuple[str, str, str]]:
-    """(question, réponse, effet) : les réponses qui tirent le profil vers la prudence ou le risque."""
-    effect = {"A": "pousse vers la prudence", "C": "pousse vers le risque"}
-    return [(q, a, effect[x]) for q, a, x in result.contributions if x in effect]
+    """(question, réponse, effet) : la baisse acceptée, puis les réponses qui limitent le profil."""
+    keys = [k for k, *_ in QUESTIONS]
+    out = []
+    for key, (question, answer, letter) in zip(keys, result.contributions):
+        limits = [limit for k, idx, limit, _ in RULES if k == key and idx == LETTERS.index(letter)]
+        if key == "compromis":
+            out.insert(0, (question, answer, f"permet le profil {PROFILES[result.profil_brut].nom}"))
+        elif limits and ORDER.index(limits[0]) < ORDER.index(result.profil_brut):
+            out.append((question, answer, f"limite le profil à {PROFILES[limits[0]].nom}"))
+    return out
 
 
 def coherence_alerts(answers: dict[str, int], profile_key: str, initial: float, horizon: int,
@@ -205,8 +187,8 @@ def coherence_alerts(answers: dict[str, int], profile_key: str, initial: float, 
     alerts = []
     u = f" {ccy}" if ccy else ""
     accepted = accepted_loss(answers)
-    if p.perte_max > accepted + 1e-9:
-        msg = (f"Vous avez dit accepter une perte de {accepted:.0%} sur un an, mais un profil {p.nom} peut "
+    if accepted is not None and p.perte_max > accepted + 1e-9:
+        msg = (f"Vous avez dit accepter une baisse de {accepted:.0%}, mais un profil {p.nom} peut "
                f"connaître des baisses de {p.perte_max:.0%}")
         if initial > 0:
             msg += (f" : sur {initial:,.0f}{u}, cela fait {initial * p.perte_max:,.0f}{u} au lieu de "
@@ -218,9 +200,6 @@ def coherence_alerts(answers: dict[str, int], profile_key: str, initial: float, 
         alerts.append(f"Votre réserve disponible ({reserve:,.0f}{u}) couvre moins de 3 mois de dépenses "
                       f"({3 * expenses:,.0f}{u}). Gardez d'abord cette épargne de précaution sur un compte "
                       "disponible, et n'investissez que le surplus.".replace(",", " "))
-    if answers.get("part") == 0 and profile_key != "conservateur":
-        alerts.append("Ce placement représente plus de 75 % de votre épargne : une forte baisse toucherait "
-                      "l'essentiel de vos économies. Envisagez un montant plus faible ou un profil plus prudent.")
     if horizon < p.horizon_conseille:
         alerts.append(f"Horizon de {horizon} an(s) court pour un profil {p.nom} (conseillé : {p.horizon_conseille} "
                       "ans ou plus) : allongez l'horizon ou choisissez un profil plus prudent.")

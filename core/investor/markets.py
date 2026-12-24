@@ -159,7 +159,7 @@ PLACES = {"SPY": "NYSE Arca (États-Unis)", "VEA": "NYSE Arca (États-Unis)", "S
           "NVDA": "NASDAQ (États-Unis)", "AMZN": "NASDAQ (États-Unis)", "GOOGL": "NASDAQ (États-Unis)",
           "META": "NASDAQ (États-Unis)", "JPM": "NYSE (États-Unis)", "JNJ": "NYSE (États-Unis)",
           "KO": "NYSE (États-Unis)", "XOM": "NYSE (États-Unis)", "MONE.MA": "Maroc (OPCVM, hors bourse)"}
-SIMULATION = "Simulation — accès non confirmé"
+SIMULATION = "Simulation, à confirmer avec votre banque"
 TO_CHECK = "À vérifier auprès de votre intermédiaire"
 MODEL = "Modèle — produit équivalent à souscrire"
 

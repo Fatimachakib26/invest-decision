@@ -9,7 +9,7 @@ from core.investor.accounts import Accounts
 
 COOKIE = "invest_session"
 STATE = ("authenticated", "user", "user_name", "inv", "demo", "_saved_draft", "home_mode", "_token", "want_save",
-         "guest_tx", "guest_watch")
+         "guest_tx", "guest_watch", "recovery_code")
 
 
 def _queue_cookie(value: str, max_age: int) -> None:

@@ -26,11 +26,11 @@ from core.portfolio import buy_and_hold_returns
 from core.returns import Estimates
 
 FIXED_COLORS = {
-    MIN_VAR: "#ECD9FF", MAX_SHARPE: "#B57CFF", EQUAL: "#E879C9",
-    "Variance minimale (Ledoit-Wolf)": "#D3CFE0", "Sharpe maximal (Ledoit-Wolf)": "#8552CC",
-    "Parité de risque": "#A9A3C2", "SPY": "#FFFFFF",
+    MIN_VAR: "#8CB8E8", MAX_SHARPE: "#E3C17A", EQUAL: "#FF9277",
+    "Variance minimale (Ledoit-Wolf)": "#D5DED8", "Sharpe maximal (Ledoit-Wolf)": "#A8873F",
+    "Parité de risque": "#9FB8AC", "SPY": "#FFFFFF",
 }
-CUSTOM_PALETTE = ["#6F7284", "#F6B9E4", "#CBA3FF", "#9C4C87", "#D3CFE0", "#4F4A66", "#A9A3C2", "#8552CC"]
+CUSTOM_PALETTE = ["#6E8C7E", "#FFC4B3", "#F1D9A0", "#C0634A", "#D5DED8", "#3A5A4C", "#9FB8AC", "#A8873F"]
 TYPES = {"automatique": "Optimisé automatiquement", "personnalise": "Construit à la main",
          "cible": "Cible sur la frontière", "reference": "Indice de référence", "frontiere": "Point de la frontière"}
 

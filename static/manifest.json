@@ -1,0 +1,16 @@
+{
+  "name": "Invest Décision",
+  "short_name": "Invest",
+  "description": "Aide à la décision d'investissement : votre plan en 4 questions.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0A2A1F",
+  "theme_color": "#0A2A1F",
+  "icons": [
+    { "src": "/app/static/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/app/static/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/app/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -2,49 +2,69 @@
 
 > Outil pédagogique. Il ne passe aucun ordre et ne promet aucun rendement.
 
-## 1. Installer et lancer (Mac, VS Code)
-1. Décompressez le ZIP, puis ouvrez le dossier `QuantInvest_Pro` dans VS Code (Fichier → Ouvrir le dossier).
-2. Ouvrez un terminal (Terminal → Nouveau terminal), puis tapez :
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   streamlit run app.py
-   ```
-3. Le navigateur s'ouvre sur http://localhost:8501. Pour arrêter : `Ctrl + C` dans le terminal.
-4. Les fois suivantes : `source .venv/bin/activate` puis `streamlit run app.py`.
+## 1. Installer et lancer
+1. Installez Python 3.11 ou plus récent : https://www.python.org/downloads/
+2. Double-cliquez sur **Lancer Invest Decision.bat** (Windows) ou **Lancer Invest Decision.command** (Mac).
+   La première fois, l'installation prend quelques minutes et demande Internet.
+3. L'application s'ouvre dans sa propre fenêtre. Pour l'arrêter, fermez la fenêtre.
 
-Sous Windows, remplacez `source .venv/bin/activate` par `.venv\Scripts\activate`.
+Icône sur le Bureau (Windows) : `python lancer.py --raccourci` dans un terminal ouvert sur le dossier du projet.
+Sur un site en ligne (https), le navigateur propose aussi « Installer l'application » ou « Ajouter à l'écran d'accueil ».
 
 ## 2. Faire son plan (2 minutes, sans compte)
 1. Cliquez sur **Commencer**.
-2. Répondez aux 8 questions : un clic sur une réponse passe à la suivante. La flèche permet de revenir.
-3. Lisez le résultat : trois issues possibles, la répartition, le risque à accepter.
+2. Répondez aux 4 questions : le montant, la durée, la baisse que vous pouvez supporter, votre épargne de précaution.
+   La flèche revient en arrière, la croix quitte.
+3. Lisez le résultat : votre profil et la raison de ce profil, votre gain et votre rendement (ROI), ce qui se passe si ça va
+   mal ou bien, où investir l'argent, et la pire baisse déjà vue.
 4. **Oui, enregistrer mon plan** (l'application propose alors un compte) ou **Non, moins de risque**.
 
-Si vous n'acceptez aucune baisse, l'application répond que la bourse ne convient pas à ce projet.
+« Année par année », « Comment acheter ces placements ? » et « D'où viennent ces chiffres ? » sont sous le résultat.
+Un mot souligné de points s'explique : passez la souris dessus, ou touchez-le sur un téléphone.
 
-## 3. Les quatre entrées
-- **Accueil** : la valeur estimée du plan, le prochain versement et ce qu'il y a à faire.
-- **Mon plan** : vos réponses et votre résultat.
-- **Placements** : ce que contient chaque placement, son risque, son évolution. L'étoile l'ajoute aux favoris.
-- **Mon compte** : alertes par e-mail, mot de passe, téléchargement ou suppression de vos données, données fictives.
+### Comment votre profil est choisi
+C'est le plus élevé dont vous remplissez **toutes** les conditions.
+
+| Profil | Baisse acceptée | Durée | Épargne de précaution |
+|---|---|---|---|
+| Prudent | 10 % | toutes | toutes les réponses |
+| Modéré | 20 % ou plus | 3 ans ou plus | toutes les réponses |
+| Équilibré | 20 % ou plus | 5 ans ou plus | oui, même si vous pourriez avoir besoin d'une partie de l'argent |
+| Dynamique | 35 % | 8 ans ou plus | oui, et l'argent peut rester investi |
+
+## 3. Le menu
+- **Accueil** : la valeur du plan, le prochain versement et ce qu'il y a à faire.
+- **Mon plan** : votre résultat, et vos réponses à modifier.
+- **Placements** : ce que contient chaque placement et son risque. « Voir » ouvre son évolution et l'ajoute aux favoris.
+- **Plus** : les outils ci-dessous. Aucun n'est nécessaire pour faire un plan.
+- **Votre prénom** (ou « Se connecter ») : alertes par e-mail, mot de passe, code de secours, vos données, données fictives, déconnexion.
 
 ## 4. Plus d'outils
-- **Modifier et suivre mes plans** : changer un versement ou une durée, voir l'écart à la répartition, supprimer un plan.
-- **Noter mes achats réels** : ce que vous avez vraiment acheté, avec gain ou perte ; import d'un fichier possible.
-- **Simulateur** : chaque hypothèse modifiable ; vos dernières simulations sont conservées avec un compte.
-- **Analyse détaillée** : les mêmes calculs que « Mon plan », avec tous les réglages.
-- **Recherche avancée** : filtres, import de cours vérifiés (`date;prix`) et de catalogues d'OPCVM.
-- **Comparer**, **Synthèse**, **Marchés**, **Actualités**, **Glossaire**, **Méthode**, **Présentation**.
+- **Et si… ?** : un autre montant, une autre durée ou un autre risque, avec le même calcul que « Mon plan ». Toutes les
+  hypothèses sont dans « Tous les réglages ».
+- **Comparer** : deux à quatre placements côte à côte.
+- **Mes achats** : notez ce que vous avez vraiment acheté ; l'application calcule votre rendement.
+- **Mes plans** : changer un versement ou une durée, télécharger la fiche, supprimer un plan.
+- **La bourse aujourd'hui** : le rendement de chaque placement, de une semaine à cinq ans.
+- **Les mots expliqués** : une phrase et un exemple pour chaque mot. **Actualités** : la presse économique en français.
+- **Espace expert** : plan avec tous les réglages, « Ce placement est-il pour moi ? », recherche et ajout de cours
+  (`date;prix`) ou d'OPCVM, tableau de bord complet, et le laboratoire Markowitz (frontière efficiente, test sur le passé,
+  risques, indicateurs). Chaque page commence par une explication simple.
+  « Une entreprise à la loupe » montre les comptes officiels d'une société, avec le lien vers le rapport de chaque chiffre.
 
 ## 5. Lire les résultats
-- « Dans 10 % des simulations » n'est **pas** une perte maximale.
-- « Pire baisse historique » n'est **pas** un plafond.
+- **Rendement (ROI)** : le gain divisé par le capital investi. 20 % sur 10 000 MAD, c'est 2 000 MAD de gain.
+- « Si ça se passe mal » arrive 1 fois sur 10 dans nos calculs. Ce n'est **pas** une perte maximale.
+- La pire baisse passée n'est **pas** un plafond : l'avenir peut faire pire.
 - La qualité des données (0–100) décrit l'historique, les trous et la fraîcheur : ce n'est pas une note du placement.
-- Un statut « Simulation — accès non confirmé » ou « À vérifier » signifie qu'il faut confirmer auprès d'une banque que vous pouvez acheter ce placement.
+- « Demandez à votre banque » : ces placements sont cotés à l'étranger. Seule votre banque peut dire si vous pouvez les acheter.
 
 ## 6. Questions fréquentes
+- **Mot de passe oublié** : à la création du compte, l'application donne un **code de secours**. Gardez-le : dans
+  « Mot de passe oublié ? », il permet de choisir un nouveau mot de passe. Il sert une seule fois, puis un nouveau code
+  s'affiche. Sans code, le compte ne peut pas être retrouvé. Pour en créer un : votre prénom → Code de secours.
 - **Les cours ne se chargent pas** : vérifiez Internet puis « Réessayer », ou activez « Utiliser des données fictives » dans Mon compte.
+- **Mes comptes et mes plans** : ils sont enregistrés sur votre ordinateur, dans le dossier `data/users`.
+- **L'application ne s'ouvre pas** : la cause est écrite dans `data/run/app.log`.
 - **Chrome traduit la page** : désactivez la traduction automatique pour ce site.
 - **Tests** : `python -m pytest -q tests`.

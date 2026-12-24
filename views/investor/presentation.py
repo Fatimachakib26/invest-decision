@@ -7,7 +7,7 @@ from components.investor_ui import disclaimer, page_header
 
 CAPTURES = Path(__file__).resolve().parents[2] / "docs" / "captures"
 
-page_header("Présentation du projet", "", "Invest Décision")
+page_header("Présentation du projet")
 st.caption("Invest Décision · projet EMSI · aide à la décision pour l'investisseur particulier à long terme")
 
 st.markdown("### 1. Le problème")
@@ -21,29 +21,30 @@ st.markdown("""
 
 st.markdown("### 2. Le fonctionnement")
 c = st.columns(4)
-for col, (t, d) in zip(c, [("Questions", "Huit questions, une par écran, sans compte ni jargon."),
-                           ("Stratégies testées", "Trois stratégies testées sur des périodes passées jamais vues, "
+for col, (t, d) in zip(c, [("Quatre questions", "Une par écran, sans compte ni mot compliqué. Chaque personne reçoit le profil qui correspond à ses réponses."),
+                           ("Une répartition testée", "Trois stratégies testées sur des périodes passées jamais vues, "
                                                     "frais et change compris, comparées à des repères simples."),
-                           ("Scénarios", "Deux méthodes de projection : défavorable, médian, favorable — "
-                                           "jamais une promesse."),
-                           ("Décision", "Une page de résultat, puis un plan enregistré et suivi.")]):
+                           ("Un rendement chiffré", "Capital investi, gain et rendement (ROI), si ça se passe mal, "
+                                                    "normalement ou bien. Jamais une promesse."),
+                           ("Une décision", "Une page de résultat, puis un plan enregistré et suivi.")]):
     col.markdown(f"**{t}**\n\n{d}")
 
 st.markdown("### 3. Résultats clés")
 st.markdown("""
-- **Résumé de décision** en haut des résultats : montant investi, stratégie, niveau de risque, frais, limites.
-- **Fiches « À retenir »** : chaque résultat est traduit en une phrase claire.
-- **Tableau de bord et Marchés** : actions à faire tirées des alertes réelles, graphiques interactifs (périodes, moyennes mobiles, baisse depuis le sommet), corrélations.
-- **Risques et coûts concrets** : alerte de concentration, perte en dirhams si baisse de 10/20/30 %, résultat avant/après frais.
+- **Lisible sans connaissances** : les mots utiles (rendement, capital, risque, frais) sont gardés, liés à l'argent investi, et expliqués d'un clic.
+- **Des dessins qui se lisent seuls** : des barres et dix points à la place des courbes statistiques, avec une phrase sous chaque graphique.
+- **Le bon profil pour chaque personne** : le plus élevé dont elle remplit les conditions (baisse acceptée, durée, épargne), avec la raison affichée.
+- **Risques et coûts concrets** : la pire baisse passée en dirhams, et ce que les frais enlèvent au rendement.
+- **Un espace expert** séparé : Markowitz, tests sur le passé, VaR, Monte-Carlo, comptes officiels des entreprises (SEC).
 - **Honnêteté des tests** : quand une simple répartition à parts égales fait mieux, l'application le dit.
 - **Qualité des données visible** : date de mise à jour, période observée, statut (récentes, anciennes, démonstration).
-- **Fiabilité** : plus de 280 tests automatiques, relancés à chaque modification (GitHub Actions).
+- **Fiabilité** : plus de 340 tests automatiques, relancés à chaque modification (GitHub Actions).
 """)
 
 st.markdown("### 4. Limites")
 st.markdown("""
 - Le passé ne garantit pas l'avenir ; les projections reposent sur des hypothèses.
-- Cours : Tiingo, Twelve Data ou Yahoo Finance ; change : Bank Al-Maghrib et BCE. Certaines séries marocaines sont incomplètes ou simulées (signalé à l'écran).
+- Cours réels : Tiingo, Twelve Data ou Yahoo Finance ; change : Bank Al-Maghrib et BCE. Comptes des entreprises américaines : SEC. Les actions de Casablanca s'ajoutent par fichier officiel : aucune source gratuite automatique.
 - Impôts non simulés ; accès réel aux placements à confirmer auprès de la banque.
 - Outil pédagogique : **aucun ordre réel n'est passé**, ce n'est pas un conseil en investissement.
 """)
@@ -61,10 +62,10 @@ st.markdown("""
 | Temps | Écran | Ce qu'on montre | Phrase clé |
 |---|---|---|---|
 | 0:00 – 0:15 | Accueil | Un bouton, un exemple chiffré | « On commence sans compte. » |
-| 0:15 – 0:50 | Mon plan | 8 questions, une par écran | « Pas de jargon, et les pertes sont montrées en dirhams. » |
-| 0:50 – 1:20 | Résultat | Trois issues, répartition, risque à accepter | « On montre ce qu'on peut perdre avant de proposer. » |
+| 0:15 – 0:50 | Mon plan | 4 questions, une par écran | « Pas de mot compliqué, et les pertes sont montrées en dirhams. » |
+| 0:50 – 1:20 | Résultat | Le profil et sa raison, le rendement, la répartition, la pire baisse | « On montre ce qu'on peut perdre avant de proposer. » |
 | 1:20 – 1:35 | Non, moins de risque | Le plan se recalcule | « Le plan s'adapte à la personne, pas l'inverse. » |
-| 1:35 – 2:00 | Simulateur, 3 cas | Prudent, équilibré, dynamique côte à côte | « La décision reste à l'investisseur. » |
+| 1:35 – 2:00 | Plus → « Et si… ? » | Le même argent avec un autre montant ou une autre durée | « La décision reste à l'investisseur. » |
 """)
 st.caption("Sans Internet : Mon compte → Utiliser des données fictives.")
 disclaimer()

@@ -30,6 +30,7 @@ from pathlib import Path
 import pandas as pd
 
 from config import CACHE_DIR
+from core import yahoo
 from core.market_gateway import currency, download
 
 log = logging.getLogger(__name__)
@@ -97,11 +98,23 @@ def extract_close(raw: pd.DataFrame | None, tickers: list[str]) -> pd.DataFrame:
 
 
 def yahoo_download(tickers: list[str], start: date, end: date) -> pd.DataFrame:
-    """Téléchargement groupé. `end` est inclusif ici (yfinance l'exclut)."""
+    """Accès direct (core/yahoo), puis yfinance pour les seuls tickers sans réponse. `end` est inclusif."""
+    found = yahoo.histories(tickers, start, end)
+    rest = [t for t in tickers if t not in found]
+    if rest:
+        backup = yfinance_download(rest, start, end)
+        found |= {t: backup[t].dropna() for t in rest if t in backup.columns}
+    out = pd.concat([found[t].rename(t) for t in tickers if t in found], axis=1) if found else pd.DataFrame(dtype=float)
+    return out.sort_index().reindex(columns=tickers)
+
+
+def yfinance_download(tickers: list[str], start: date, end: date) -> pd.DataFrame:
+    """Téléchargement groupé par yfinance (qui exclut `end`)."""
     import yfinance as yf  # import local : les tests n'en ont pas besoin
 
     raw = yf.download(
         tickers=tickers,
+        session=yahoo.session(),
         start=start,
         end=end + timedelta(days=1),
         auto_adjust=True,
@@ -118,9 +131,7 @@ def yahoo_download(tickers: list[str], start: date, end: date) -> pd.DataFrame:
 def yahoo_currency(ticker: str) -> str | None:
     """Devise de cotation (USD, EUR, MAD…). None si indisponible."""
     try:
-        import yfinance as yf
-
-        return yf.Ticker(ticker).fast_info["currency"]
+        return yahoo.quote_currency(ticker)
     except Exception as exc:  # réseau, ticker inconnu, champ absent
         log.warning("Devise indisponible pour %s : %s", ticker, exc)
         return None

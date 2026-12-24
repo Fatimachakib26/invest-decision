@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 NNBSP = " "
-SOURCE_YAHOO = "Yahoo Finance via yfinance, cours de clôture ajustés (dividendes et divisions)"
+SOURCE_YAHOO = "Cours de clôture ajustés (dividendes et divisions)"
 
 
 def fr_num(x: float, d: int = 2, signed: bool = False) -> str:

@@ -84,13 +84,11 @@ def test_attribution_sums_to_portfolio_return():
 
 
 def test_profile_missing_fields_and_fallback(tmp_path):
-    from core.fundamentals import get_profile
-    p = get_profile("ABC", fetcher=lambda t: {"longName": "Abc", "sector": "Technology", "currency": "USD"},
-                    cache_dir=tmp_path)
-    assert p["longName"] == "Abc" and p["trailingPE"] is None
+    from core.fundamentals import UNAVAILABLE, get_profile
+    p = get_profile("ABC", [("Essai", lambda t: {"longName": "Abc", "sector": "Technology", "currency": "USD"})], tmp_path)
+    assert p["longName"] == "Abc" and p["trailingPE"] is None and p["_source"] == "Essai"
+
     def boom(t):
         raise ConnectionError("hors ligne")
-    q = get_profile("ABC", fetcher=boom, cache_dir=tmp_path)          # repli sur la copie locale
-    assert q["longName"] == "Abc" and "Copie locale" in q["_source"]
-    r = get_profile("XYZ", fetcher=boom, cache_dir=tmp_path)          # ni réseau ni copie : pas de plantage
-    assert r["longName"] is None
+    r = get_profile("XYZ", [("Essai", boom)], tmp_path)              # ni réseau ni copie : pas de plantage
+    assert r["_source"] == UNAVAILABLE and r["longName"] is None

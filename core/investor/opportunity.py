@@ -39,6 +39,8 @@ WEIGHTS = {
 # Durée de détention minimale conseillée par classe d'actifs (années)
 MIN_HORIZON = {"monetaire": 0, "obligations": 3, "or": 5, "immobilier": 5, "actions": 5}
 COMPAT_POINTS = {"Volatilité": 30, "Pire baisse": 30, "Horizon": 20, "Accès": 10, "Données": 10}
+EXCEED = {"Volatilité": "Ses hauts et ses bas dépassent votre profil", "Pire baisse": "Il a déjà baissé plus que ce que vous acceptez",
+          "Horizon": "Votre durée est courte pour ce placement"}
 EVAL_RULES = ("« Intéressante à étudier » : score ≥ 70 et compatibilité ≥ 80 % · « Peu adaptée à votre profil » : "
               "compatibilité < 50 % · « Non évaluable » : moins d'un an de données · sinon « À approfondir ».")
 
@@ -146,7 +148,7 @@ def assess(asset_id: str, nom: str, prices: pd.Series, profile: str, horizon: in
     acc_pts = {"disponible": 10, "hypothese": 10, "a_verifier": 5, "simulation": 5}.get(acces, 0)
     checks.append(("Accès", acc_pts, 10, {"disponible": "disponible", "hypothese": "hypothèse de calcul",
                                           "a_verifier": "à vérifier auprès de votre banque",
-                                          "simulation": "accès non confirmé (simulation)"}.get(acces, "indisponible")))
+                                          "simulation": "à confirmer avec votre banque"}.get(acces, "indisponible")))
     yrs = m.get("annees", 0)
     checks.append(("Données", 10 if yrs >= 3 else 10 * yrs / 3, 10, f"{yrs:.1f} ans d'historique"))
     compat = 100 * sum(c[1] for c in checks) / sum(c[2] for c in checks)
@@ -161,34 +163,34 @@ def assess(asset_id: str, nom: str, prices: pd.Series, profile: str, horizon: in
         evaluation = "À approfondir"
 
     strong, watch = [], []
-    txt_good = {"Rendement": "Bonne rentabilité passée", "Risque": "Variations de prix contenues",
-                "Baisse maximale": "Baisses passées limitées", "Régularité": "Progression régulière (beaucoup de mois positifs)",
-                "Valorisation": "Valorisation raisonnable (PER bas)", "Qualité des données": "Données fiables et récentes"}
-    txt_bad = {"Rendement": "Rentabilité passée faible", "Risque": "Forte volatilité du prix",
-               "Baisse maximale": "Fortes baisses dans le passé", "Régularité": "Évolution irrégulière",
-               "Valorisation": "Valorisation élevée (PER haut)", "Qualité des données": "Données incomplètes ou anciennes"}
+    txt_good = {"Rendement": "Bon rendement dans le passé", "Risque": "Son prix varie peu",
+                "Baisse maximale": "Il a peu baissé dans le passé", "Régularité": "Il gagne presque tous les mois",
+                "Valorisation": "Prix raisonnable par rapport aux bénéfices (PER bas)", "Qualité des données": "Cours complets et récents"}
+    txt_bad = {"Rendement": "Faible rendement dans le passé", "Risque": "Son prix monte et descend beaucoup (volatilité élevée)",
+               "Baisse maximale": "Il a déjà fortement baissé", "Régularité": "Il perd de l'argent un mois sur deux, ou presque",
+               "Valorisation": "Prix élevé par rapport aux bénéfices (PER haut)", "Qualité des données": "Cours incomplets ou anciens"}
     for k, v in avail.items():
         if v >= 70:
-            strong.append(f"{txt_good[k]} ({v}/100)")
+            strong.append(txt_good[k])
         elif v <= 40:
-            watch.append(f"{txt_bad[k]} ({v}/100)")
+            watch.append(txt_bad[k])
     for name, pts, mx, why in checks:
         if pts < mx * 0.5 and name in ("Volatilité", "Pire baisse", "Horizon"):
-            watch.append(f"{name} au-delà de ce que prévoit votre profil : {why}")
-    watch.append("Incertitude sur les rendements futurs : le passé ne garantit pas l'avenir")
+            watch.append(f"{EXCEED[name]} : {why}")
+    watch.append("Son rendement futur est inconnu : le passé ne garantit pas l'avenir")
 
     verify = []
     if demo:
-        verify.append("Données FICTIVES (mode démo) : chiffres illustratifs, à refaire avec les cours réels")
+        verify.append("Données FICTIVES : refaites le calcul avec les cours réels")
     if acces not in ("disponible", "hypothese"):
-        verify.append("Possibilité d'acheter ce placement auprès de votre banque ou de votre courtier")
+        verify.append("Votre banque permet-elle de l'acheter ?")
     if asset_ccy and investor_ccy and asset_ccy != investor_ccy:
-        verify.append(f"Risque de change ({asset_ccy} → {investor_ccy}) et règles de l'Office des Changes")
-    verify.append("Frais réels (achat, garde, gestion) auprès de votre intermédiaire")
+        verify.append(f"Le change ({asset_ccy} → {investor_ccy}) peut augmenter ou réduire votre rendement")
+    verify.append("Les frais de votre banque : ils réduisent votre rendement")
     if type_ == "Action" and subs["Valorisation"] is None:
-        verify.append("Valorisation (PER) non disponible : consulter les résultats publiés de l'entreprise")
+        verify.append("Les derniers résultats publiés par l'entreprise")
     if acces == "hypothese":
-        verify.append("Hypothèse de calcul : choisir un produit réel (ex. OPCVM monétaire) et vérifier son rendement")
+        verify.append("Ce taux est une hypothèse : choisissez un vrai produit (par exemple un OPCVM monétaire) et vérifiez son rendement")
 
     return Opportunity(asset_id, nom, None if score is None else round(score), subs, risk_label(vol), round(compat),
                        checks, evaluation, strong, watch, verify, m, missing, acces, demo,
@@ -261,32 +263,40 @@ def loss_gap(potential: float | None, accepted: float | None) -> dict:
 
 
 def four_answers(o: Opportunity, accepted: float | None, amount: float | None, money_fmt) -> list[dict]:
-    """Les 4 questions de l'investisseur : profil, gains possibles, pertes possibles, à vérifier."""
+    """Les 4 questions de l'investisseur : profil, rendement, risque, à vérifier."""
     m = o.mesures
     out = []
     verdict = "Oui" if o.compatibilite >= 80 else "En partie" if o.compatibilite >= 50 else "Non"
     worst = min(o.controles[:3], key=lambda c: c[1] / c[2]) if o.controles else None
-    out.append({"question": "Correspond-il à mon profil ?", "reponse": f"{verdict} ({o.compatibilite} %)",
+    reason = {"Volatilité": "Ses hauts et ses bas dépassent ce que prévoit votre profil",
+              "Pire baisse": "Il a déjà baissé plus que ce que vous acceptez",
+              "Horizon": "Votre durée est courte pour ce type de placement"}.get(worst[0], worst[0]) if worst else ""
+    out.append({"question": "Convient-il à mon profil ?", "reponse": verdict,
                 "etat": {"Oui": "ok", "En partie": "attention", "Non": "alerte"}[verdict],
-                "detail": "" if verdict == "Oui" or worst is None else f"Point bloquant : {worst[0].lower()} ({worst[3]})."})
+                "detail": "Ses variations, sa pire baisse et votre durée vont ensemble." if verdict == "Oui" or worst is None
+                else f"{reason}."})
     if "1 an médian" in m:
-        amt = (f" Sur {money_fmt(amount)} : de {money_fmt(amount * m['1 an défavorable'])} à "
-               f"{money_fmt(amount * m['1 an favorable'])}.") if amount else ""
-        out.append({"question": "Quels gains possibles ?", "reponse": f"{_p(m['1 an médian'], 0)} sur 1 an (médiane)",
-                    "etat": "info", "detail": f"Dans le passé, 8 fois sur 10 entre {_p(m['1 an défavorable'], 0)} et "
-                                              f"{_p(m['1 an favorable'], 0)} sur 1 an.{amt} Pas une promesse."})
+        amt = (f" Sur {money_fmt(amount)} : entre {money_fmt(amount * m['1 an défavorable'])} et "
+               f"{money_fmt(amount * m['1 an favorable'])} de résultat.") if amount else ""
+        out.append({"question": "Quel rendement sur un an ?", "reponse": f"{_p(m['1 an médian'], 0)} une année habituelle",
+                    "etat": "info", "detail": f"Dans le passé, 8 fois sur 10 : entre {_p(m['1 an défavorable'], 0)} et "
+                                              f"{_p(m['1 an favorable'], 0)}.{amt} Ce n'est pas une promesse."})
     else:
-        out.append({"question": "Quels gains possibles ?", "reponse": "Historique trop court", "etat": "inconnu",
-                    "detail": "Moins de 15 mois de cours : impossible d'estimer sans inventer."})
+        out.append({"question": "Quel rendement sur un an ?", "reponse": "On ne sait pas encore", "etat": "inconnu",
+                    "detail": "Moins de 15 mois de cours : trop peu pour l'estimer sans inventer."})
     dd = -m["Baisse maximale"] if "Baisse maximale" in m else None
     gap = loss_gap(dd, accepted)
-    amt = f" Sur {money_fmt(amount)}, cela ferait {money_fmt(amount * dd)}." if (amount and dd is not None) else ""
-    out.append({"question": "Quelles pertes possibles ?",
-                "reponse": "—" if dd is None else f"jusqu'à −{_p(dd, 0)} (pire baisse passée)",
+    amt = f" Sur {money_fmt(amount)}, cela ferait {money_fmt(amount * dd)} de perte." if (amount and dd is not None) else ""
+    out.append({"question": "Quel risque de perte ?",
+                "reponse": "On ne sait pas encore" if dd is None else f"−{_p(dd, 0)} au pire moment",
                 "etat": {"depasse": "alerte", "ok": "ok", "inconnu": "attention"}[gap["etat"]],
-                "detail": gap["texte"] + "." + amt + " L'avenir peut faire pire."})
-    out.append({"question": "Que vérifier avant de décider ?", "reponse": f"{len(o.a_verifier)} point(s)",
-                "etat": "attention" if o.a_verifier else "ok", "detail": " · ".join(o.a_verifier[:3])})
+                "detail": {"depasse": f"C'est plus que les {_p(accepted or 0, 0)} de baisse que vous acceptez.",
+                           "ok": f"C'est moins que les {_p(accepted or 0, 0)} de baisse que vous acceptez.",
+                           "inconnu": "Faites votre plan pour comparer avec la baisse que vous acceptez."}[gap["etat"]]
+                + amt + " L'avenir peut faire pire."})
+    n = len(o.a_verifier)
+    out.append({"question": "Que vérifier avant d'investir ?", "reponse": f"{n} point{'s' if n > 1 else ''}" if n else "Rien de plus",
+                "etat": "attention" if n else "ok", "detail": " · ".join(o.a_verifier[:3])})
     return out
 
 
@@ -297,7 +307,7 @@ def market_note(code: str, ccy: str, residence: str = "MA") -> str:
         return (f"**Marché Maroc** : placements proposés à un investisseur résidant {where}. **Devise {ccy}** : "
                 "seulement la devise d'affichage des montants (les cours étrangers sont convertis). Les fonds cotés à "
                 "l'étranger (ETF en USD) ne s'achètent pas librement depuis le Maroc (Office des Changes) : ils sont "
-                "marqués « accès non confirmé » et leurs résultats restent des **simulations**.")
+                "marqués « à confirmer avec votre banque » et leurs résultats restent des **simulations**.")
     return (f"**Marché international** : ETF et actions cotés hors du Maroc. **Devise {ccy}** : devise d'affichage. "
             + ("Résident au Maroc : l'achat dépend des règles de l'Office des Changes, à vérifier avec votre banque."
                if residence == "MA" else "Vérifiez l'accès auprès de votre courtier."))

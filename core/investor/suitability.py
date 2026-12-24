@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass, field
 
 COMPATIBLE, A_ADAPTER, INCOMPATIBLE, NON_VERIFIABLE = "compatible", "a_adapter", "incompatible", "non_verifiable"
 LABELS = {COMPATIBLE: "Compatible", A_ADAPTER: "À adapter", INCOMPATIBLE: "Incompatible",
-          NON_VERIFIABLE: "Non vérifiable"}
+          NON_VERIFIABLE: "À confirmer"}
 ICONS = {COMPATIBLE: "✓", A_ADAPTER: "△", INCOMPATIBLE: "✕", NON_VERIFIABLE: "?"}
 
 # Seuils documentés (repères prudents, modifiables)
@@ -118,12 +118,12 @@ def assess(*, profile=None, horizon: float | None = None, accepted_loss: float |
 
     # 1. Risque : volatilité estimée vs maximum du profil (essentielle)
     if profile is None or volatility is None:
-        ch.append(Check("risque", "Risque dans la limite du profil", "inconnu", True,
+        ch.append(Check("risque", "Risque adapté à votre profil", "inconnu", True,
                         "Profil ou volatilité estimée inconnus."))
     else:
         ok = volatility <= profile.vol_max + VOL_TOL
-        ch.append(Check("risque", "Risque dans la limite du profil", "ok" if ok else "echec", True,
-                        f"Volatilité estimée {_pct(volatility, 1)} pour un maximum de {_pct(profile.vol_max)} "
+        ch.append(Check("risque", "Risque adapté à votre profil", "ok" if ok else "echec", True,
+                        f"Variations estimées (volatilité) : {_pct(volatility, 1)} par an, pour un maximum de {_pct(profile.vol_max)} "
                         f"({profile.nom}).", "covariance Ledoit-Wolf, 5 dernières années"))
         if not ok:
             alternatives.append("Choisir une stratégie moins volatile ou un profil plus prudent.")
@@ -142,30 +142,30 @@ def assess(*, profile=None, horizon: float | None = None, accepted_loss: float |
         dd = -hist_drawdown
         if dd <= max(accepted_loss, 0.0) + 1e-9:
             ch.append(Check("perte", "Perte acceptée", "ok", True,
-                            f"Pire baisse historique {_pct(dd, 1)} ≤ perte acceptée {_pct(accepted_loss)}.",
+                            f"Pire baisse passée {_pct(dd, 1)}, dans la limite des {_pct(accepted_loss)} acceptés.",
                             "historique du portefeuille cible"))
         else:
             essential = dd > max(accepted_loss, 0.01) * DD_TOLERANCE
             ch.append(Check("perte", "Perte acceptée", "echec", essential,
-                            f"Pire baisse historique {_pct(dd, 1)} > perte acceptée {_pct(accepted_loss)}.",
+                            f"Pire baisse passée {_pct(dd, 1)}, au-delà des {_pct(accepted_loss)} acceptés.",
                             "historique du portefeuille cible"))
             alternatives.append("Réduire la part d'actions pour rapprocher la baisse historique de votre limite.")
         risques.append(f"Une baisse d'au moins {_pct(dd, 0)} s'est déjà produite ; l'avenir peut faire pire.")
 
     # 3. Horizon
     if horizon is None or profile is None:
-        ch.append(Check("horizon", "Horizon suffisant", "inconnu", True, "Horizon ou profil inconnu."))
+        ch.append(Check("horizon", "Durée suffisante", "inconnu", True, "Durée ou profil inconnus."))
     elif horizon < 2 and equity > 0.15:
-        ch.append(Check("horizon", "Horizon suffisant", "echec", True,
+        ch.append(Check("horizon", "Durée suffisante", "echec", True,
                         f"Moins de 2 ans avec {_pct(equity)} en actions : une baisse pourrait ne pas être rattrapée."))
-        alternatives.append("Allonger l'horizon ou garder cet argent sur un support sans risque.")
+        alternatives.append("Attendre plus longtemps ou garder cet argent sur un compte sans risque.")
     elif horizon < profile.horizon_conseille:
-        ch.append(Check("horizon", "Horizon suffisant", "echec", False,
+        ch.append(Check("horizon", "Durée suffisante", "echec", False,
                         f"{horizon:g} an(s) pour {profile.horizon_conseille} ans conseillés ({profile.nom})."))
-        alternatives.append(f"Allonger l'horizon à {profile.horizon_conseille} ans ou réduire le risque.")
+        alternatives.append(f"Attendre {profile.horizon_conseille} ans ou réduire le risque.")
     else:
-        ch.append(Check("horizon", "Horizon suffisant", "ok", True,
-                        f"{horizon:g} ans ≥ {profile.horizon_conseille} ans conseillés."))
+        ch.append(Check("horizon", "Durée suffisante", "ok", True,
+                        f"{horizon:g} ans, pour {profile.horizon_conseille} ans conseillés."))
 
     # 4. Budget et épargne de précaution (essentielles)
     if initial is not None and available_cash is not None:
@@ -249,7 +249,7 @@ def assess(*, profile=None, horizon: float | None = None, accepted_loss: float |
             alternatives.append("Remplacer les placements indisponibles par un équivalent accessible.")
         elif sim or missing:
             ch.append(Check("acces", "Placements accessibles", "inconnu", True,
-                            f"Accès non confirmé : {', '.join(sim + missing)}."))
+                            f"Demandez à votre banque si vous pouvez acheter : {', '.join(sim + missing)}."))
             verifs.append(f"Confirmer auprès de votre intermédiaire l'accès à : {', '.join(sim + missing)}.")
         else:
             ch.append(Check("acces", "Placements accessibles", "ok", True,

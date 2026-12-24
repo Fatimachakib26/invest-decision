@@ -19,14 +19,15 @@ from core.investor.markets import (
     fx_tickers,
 )
 from core.investor.profile import (
+    ACCEPTED_LOSS,
     DONT_KNOW,
+    ORDER,
     PROFILES,
     QUESTIONS,
     coherence_alerts,
     compute_profile,
     horizon_answer,
     influence,
-    profile_letter,
 )
 from core.investor.projection import (
     bootstrap_project,
@@ -69,43 +70,81 @@ def rets() -> pd.DataFrame:
 
 
 def answers(i: int) -> dict:
-    return {q: min(i, len(opts) - 1) for q, _, opts in QUESTIONS}
+    return {q: len(opts) - 1 if i >= 2 else i for q, _, opts in QUESTIONS}          # 2 : la réponse la plus favorable
 
 
 # --------------------------------------------------------------------------- #
 # Profil
 # --------------------------------------------------------------------------- #
-def test_reading_grid_majority():
-    assert len(QUESTIONS) == 7 and all(len(o) == 3 for *_, o in QUESTIONS)
+def test_questionnaire_is_short():
+    assert [q for q, *_ in QUESTIONS] == ["horizon", "compromis", "capacite"]
+    assert [len(o) for *_, o in QUESTIONS] == [4, 3, 3]
+
+
+def test_accepted_loss_gives_the_profile():
     for i, key in enumerate(("conservateur", "equilibre", "agressif")):
-        r = compute_profile(answers(i))
-        assert r.profil == r.profil_brut == key and r.detail == f"7 réponses {'ABC'[i]} sur 7"
-    assert not compute_profile(answers(2)).plafonds
-
-
-@pytest.mark.parametrize("a,b,c,letter", [(4, 2, 1, "A"), (2, 4, 1, "B"), (1, 2, 4, "C"),
-                                          (3, 3, 1, "A"), (1, 3, 3, "B"), (3, 1, 3, "A")])
-def test_ties_go_to_the_more_prudent_profile(a, b, c, letter):
-    assert profile_letter({"A": a, "B": b, "C": c}) == letter
+        a = best_answers()
+        a["compromis"] = i
+        r = compute_profile(a)
+        assert r.profil == r.profil_brut == key and not r.plafonds
+        assert r.detail == f"baisse acceptée de {ACCEPTED_LOSS[i]:.0%}".replace("%", " %")
 
 
 def best_answers() -> dict:
     return answers(2)
 
 
-@pytest.mark.parametrize("key,limit", [("horizon", "conservateur"), ("liquidite", "conservateur"),
-                                       ("capacite", "equilibre"), ("reaction", "equilibre")])
-def test_profile_prudence_rules_only_lower(key, limit):
+@pytest.mark.parametrize("key,choice,limit", [("horizon", 0, "conservateur"), ("horizon", 1, "modere"),
+                                              ("horizon", 2, "equilibre"), ("capacite", 0, "modere"),
+                                              ("capacite", 1, "equilibre")])
+def test_profile_prudence_rules_only_lower(key, choice, limit):
     a = best_answers()
-    a[key] = 0
+    a[key] = choice
     r = compute_profile(a)
     assert r.profil_brut == "agressif" and r.profil == limit and len(r.plafonds) == 1
 
 
+def test_no_answer_ever_raises_the_profile():
+    for h in range(4):
+        for loss in range(3):
+            for c in range(3):
+                r = compute_profile({"horizon": h, "compromis": loss, "capacite": c})
+                assert ORDER.index(r.profil) <= ORDER.index(r.profil_brut)
+                assert PROFILES[r.profil].perte_max <= ACCEPTED_LOSS[loss] + 1e-9
+                assert bool(r.plafonds) == (r.profil != r.profil_brut)
+
+
+def test_the_most_prudent_rule_wins():
+    r = compute_profile({"horizon": 0, "compromis": 2, "capacite": 0})
+    assert r.profil == "conservateur" and len(r.plafonds) == 2
+
+
+# baisse acceptée → durée → profil selon l'épargne de précaution (pas encore, oui mais, oui)
+# P Prudent, M Modéré, E Équilibré, D Dynamique
+GRID = {.10: {1: "PPP", 2: "PPP", 3: "PPP", 4: "PPP", 5: "PPP", 7: "PPP", 8: "PPP", 20: "PPP"},
+        .20: {1: "PPP", 2: "PPP", 3: "MMM", 4: "MMM", 5: "MEE", 7: "MEE", 8: "MEE", 20: "MEE"},
+        .35: {1: "PPP", 2: "PPP", 3: "MMM", 4: "MMM", 5: "MEE", 7: "MEE", 8: "MED", 20: "MED"}}
+
+
+@pytest.mark.parametrize("loss", GRID)
+def test_every_person_gets_the_right_title(loss):
+    for years, row in GRID[loss].items():
+        for saving, letter in enumerate(row):
+            a = {"horizon": horizon_answer(years), "compromis": ACCEPTED_LOSS.index(loss), "capacite": saving}
+            p = PROFILES[compute_profile(a).profil]
+            assert p.cle == dict(zip("PMED", ORDER))[letter], (years, loss, saving)
+            assert p.perte_max <= loss                                             # jamais plus de risque que ce qui est accepté
+            assert p.horizon_conseille <= years or p.cle == ORDER[0]               # la durée suffit pour ce profil
+            higher = ORDER[ORDER.index(p.cle) + 1:]                                # et aucun profil plus élevé ne convient
+            ok = [k for k in higher if PROFILES[k].perte_max <= loss and PROFILES[k].horizon_conseille <= years
+                  and ORDER.index(k) <= (1, 2, 3)[saving]]
+            assert not ok, (years, loss, saving, ok)
+
+
 def test_profile_missing_answer():
     a = answers(1)
-    del a["connaissance"]
-    with pytest.raises(ValueError, match="connaissance"):
+    del a["capacite"]
+    with pytest.raises(ValueError, match="capacite"):
         compute_profile(a)
 
 
@@ -362,19 +401,20 @@ def test_coherence_alerts_and_influence():
     assert len(alerts) >= 3 and "10%" in text.replace(" ", "")
     assert coherence_alerts(answers(2), "conservateur", 1000, 20, reserve=10_000, expenses=1000) == []
     assert coherence_alerts(answers(0), "conservateur", 1000, 20) == []     # 10 % acceptés, 8 % possibles
-    inf = influence(compute_profile(answers(2)))
-    assert inf and all(len(x) == 3 for x in inf)
+    a = answers(2) | {"capacite": 0}
+    inf = influence(compute_profile(a))
+    assert [e for *_, e in inf] == ["permet le profil Dynamique / Agressif", "limite le profil à Modéré"]
 
 
 # --------------------------------------------------------------------------- #
 # Prise en main : parcours court, « Je ne sais pas », repères, démo, sauvegarde, avis
 # --------------------------------------------------------------------------- #
 def test_horizon_answer_and_short_horizon_rule():
-    assert [horizon_answer(y) for y in (1, 2, 5, 6, 10, 30)] == [0, 1, 1, 2, 2, 2]
+    assert [horizon_answer(y) for y in (1, 2, 3, 4, 5, 7, 8, 30)] == [0, 0, 1, 1, 2, 2, 3, 3]
     a = best_answers()
     a["horizon"] = 0
     r = compute_profile(a)
-    assert r.profil == "conservateur" and any("2 ans" in c for c in r.plafonds)
+    assert r.profil == "conservateur" and any("3 ans" in c for c in r.plafonds)
 
 
 def test_dont_know_suggests_the_most_prudent_answers():
@@ -454,7 +494,7 @@ def test_strategy_takeaway_sentences():
     from core.investor.insights import strategy_takeaway
     keys = list(NAMES)
     sm = pd.DataFrame({"rendement_median": [0.08, 0.05, 0.03], "pire_baisse": [-0.30, -0.10, -0.20]}, index=keys)
-    assert "meilleur rendement médian" in strategy_takeaway(keys[0], sm)
+    assert "meilleur rendement habituel" in strategy_takeaway(keys[0], sm)
     assert "mieux résisté" in strategy_takeaway(keys[1], sm)
     sm.loc["equipondere"] = [0.09, -0.2]
     assert "parts égales a fait mieux" in strategy_takeaway(keys[2], sm)
@@ -464,7 +504,7 @@ def test_results_and_risk_takeaways():
     from core.investor.insights import results_takeaway, risk_takeaway
     t = results_takeaway(10_000, 15_000, 8_000, 0.12, 10, "MAD")
     assert "10 000 MAD" in t and "moins de 8 000 MAD" in t and "12 %" in t
-    assert "Selon le modèle" in t and "pas une perte maximale" in t
+    assert "rendement de 50 %" in t and "pas une perte maximale" in t
     assert "plus que" in risk_takeaway(-0.30, -3_000, 0.20, "MAD")
     assert "reste dans" in risk_takeaway(-0.10, -1_000, 0.20, "MAD")
 
@@ -494,7 +534,7 @@ def test_fee_impact_and_projection_gap():
     net = project(10_000, 500, 10, 0.06, 0.12, fee_buy=0.006, fee_annual=0.004, horizons=(10,)).resume.loc[10]
     fi = fee_impact(gross["Médian"], net["Médian"], net["Total versé"])
     assert fi["ecart"] > 0 and 0 < fi["part_du_resultat"] < 0.1 and fi["part_du_gain"] > fi["part_du_resultat"]
-    assert "réduisent le résultat médian" in fee_takeaway(fi, 10, "MAD")
+    assert "réduisent le résultat estimé" in fee_takeaway(fi, 10, "MAD")
 
 
 # ---------- Alertes par e-mail ----------
@@ -555,6 +595,8 @@ def test_watcher_cycle_sends_one_email(tmp_path, monkeypatch):
     assert w.check_once(log=log, accounts=acc) == 1
     assert sent[0][0] == "salma@exemple.com" and "Salma" in sent[0][2]
     assert w.check_once(log=log, accounts=acc) == 0   # même situation : pas de second e-mail
+    acc.save_plan("salma", _alert_plan())              # second plan, enregistré dans la même minute
+    assert w.check_once(log=log, accounts=acc) == 1   # il a ses propres alertes
 
 
 def test_send_email_uses_starttls_and_login(monkeypatch):

@@ -26,7 +26,7 @@ from components.workspace import get_library
 from config import ASSET_UNIVERSE
 from core.analysis import cumulative_attribution
 from core.capm import capm, descriptive_stats
-from core.fundamentals import get_profile, sector_fr
+from core.fundamentals import get_profile, sector_fr, with_price
 from core.indicators import calculer_indicateurs
 from core.portfolio import buy_and_hold_returns, risk_contributions
 from core.returns import simple_returns
@@ -67,24 +67,27 @@ def nd(v, fmt=lambda x: x):
 
 
 # ------------------------------------------------------------------ Profil
+with st.spinner("Lecture des comptes…"):
+    prof = with_price(profile(t), float(prices.iloc[-1]), bundle.raw.currencies.get(t))
+billions = lambda v: f"{num(v / 1e9, 0 if abs(v) >= 1e12 else 1)} Md {prof.get('currency') or ''}".strip()
+day = lambda x: f"{pd.Timestamp(x):%d/%m/%Y}"
 with tabs[0]:
-    with st.spinner("Lecture du profil Yahoo Finance…"):
-        prof = profile(t)
     c1, c2 = st.columns([1, 1.6], gap="medium")
     with c1, st.container(border=True):
-        card_title(nd(prof.get("longName")) if prof.get("longName") else t, t)
-        rows = {"Secteur": sector_fr(prof.get("sector")), "Industrie": nd(prof.get("industry")),
-                "Pays": nd(prof.get("country")),
-                "Capitalisation": nd(prof.get("marketCap"), lambda v: f"{num(v / 1e9, 0)} milliards {prof.get('currency') or ''}"),
-                "Devise de cotation": nd(prof.get("currency")) if prof.get("currency") else cur,
-                "Effectif": nd(prof.get("fullTimeEmployees"), lambda v: num(v, 0))}
+        card_title(ASSET_UNIVERSE.get(t) or prof.get("longName") or t, t)
+        rows = {"Secteur": sector_fr(prof.get("sector")), "Pays": nd(prof.get("country")),
+                "Capitalisation": nd(prof.get("marketCap"), billions), "Devise de cotation": cur}
+        if prof.get("fullTimeEmployees"):
+            rows["Effectif"] = num(prof["fullTimeEmployees"], 0)
         st.dataframe(pd.Series(rows, name="Valeur").to_frame(), width="stretch")
-        st.caption(f"Source : {prof.get('_source')}")
     with c2, st.container(border=True):
         card_title("Activité")
-        desc = prof.get("longBusinessSummary")
+        desc = prof.get("longBusinessSummary") or prof.get("industry")
         st.markdown((desc[:900] + ("…" if len(desc) > 900 else "")) if desc else "Description non disponible.")
-        st.caption("Description fournie par Yahoo Finance, en anglais.")
+        if prof.get("filing"):
+            st.link_button(f"Lire le dernier rapport officiel ({day(prof['filing']['filed'])})", prof["filing"]["url"],
+                           icon=":material/open_in_new:")
+        st.caption(f"Source : {prof['_source']}")
 
 # ------------------------------------------------------------------ Prix et performance
 with tabs[1]:
@@ -106,8 +109,8 @@ with tabs[1]:
         if as_price:
             card_title(f"Prix ajusté de {t} et moyennes mobiles", f"{seg.index[0]:%d/%m/%Y} – {seg.index[-1]:%d/%m/%Y} · {cur}")
             fig = base_figure("", 400)
-            fig.add_trace(go.Scatter(x=seg.index, y=seg, name=t, line=dict(color="#B57CFF", width=2)))
-            for w_, col in ((50, "#ECD9FF"), (200, "#A9A3C2")):
+            fig.add_trace(go.Scatter(x=seg.index, y=seg, name=t, line=dict(color="#E3C17A", width=2)))
+            for w_, col in ((50, "#8CB8E8"), (200, "#9FB8AC")):
                 ma = prices.rolling(w_).mean().loc[s0:s1]  # moyenne des w_ séances précédentes (aucune donnée future)
                 fig.add_trace(go.Scatter(x=ma.index, y=ma, name=f"Moyenne mobile {w_} séances", line=dict(color=col, width=1.4, dash="dot")))
             fig.update_layout(hovermode="x unified", legend=dict(orientation="h", y=-0.12, yanchor="top", xanchor="left", x=0))
@@ -129,7 +132,7 @@ with tabs[1]:
         card_title("Rendements annuels", "Années civiles (l'année en cours est partielle)")
         fig = base_figure("", 280)
         fig.add_trace(go.Bar(x=[str(y) for y in yearly.index], y=yearly.values,
-                             marker_color=["#B57CFF" if v >= 0 else "#E879C9" for v in yearly.values],
+                             marker_color=["#63D9A4" if v >= 0 else "#FF9277" for v in yearly.values],
                              text=[pct(v, 0) for v in yearly.values], textposition="outside",
                              hovertemplate="%{x} : %{y:.1%}<extra></extra>"))
         fig.update_traces(cliponaxis=False)
@@ -146,10 +149,10 @@ with tabs[2]:
         card_title("Volatilité glissante (63 séances) et bêta glissant (126 séances)")
         vol = r_all.rolling(63).std() * np.sqrt(252)
         fig = base_figure("", 300)
-        fig.add_trace(go.Scatter(x=vol.index, y=vol, name="Volatilité annualisée", line=dict(color="#B57CFF")))
+        fig.add_trace(go.Scatter(x=vol.index, y=vol, name="Volatilité annualisée", line=dict(color="#E3C17A")))
         if bench is not None:
             beta = r_all.rolling(126).cov(bench) / bench.rolling(126).var()
-            fig.add_trace(go.Scatter(x=beta.index, y=beta, name="Bêta (axe de droite)", yaxis="y2", line=dict(color="#ECD9FF")))
+            fig.add_trace(go.Scatter(x=beta.index, y=beta, name="Bêta (axe de droite)", yaxis="y2", line=dict(color="#8CB8E8")))
             fig.update_layout(yaxis2=dict(overlaying="y", side="right", showgrid=False, title="Bêta"))
         fig.update_yaxes(tickformat=".0%", selector=dict(anchor="x"))
         fig.update_layout(hovermode="x unified", legend=dict(orientation="h", y=-0.15, yanchor="top", xanchor="left", x=0))
@@ -174,24 +177,47 @@ with tabs[2]:
 
 # ------------------------------------------------------------------ Données fondamentales
 with tabs[3]:
-    prof = profile(t)
-    q = prof.get("mostRecentQuarter")
-    qd = pd.Timestamp(q, unit="s").strftime("%d/%m/%Y") if isinstance(q, (int, float)) and q else "non disponible"
-    dy = prof.get("dividendYield")
-    rows = {"PER (12 derniers mois)": nd(prof.get("trailingPE"), lambda v: num(v, 1)),
-            "PER prévisionnel": nd(prof.get("forwardPE"), lambda v: num(v, 1)),
-            "Rendement du dividende": nd(dy, lambda v: pct(v / 100 if v > 0.2 else v, 2)),
-            "Marge nette": nd(prof.get("profitMargins"), lambda v: pct(v, 1)),
-            "Croissance du chiffre d'affaires (sur un an)": nd(prof.get("revenueGrowth"), lambda v: pct(v, 1)),
-            "Rentabilité des capitaux propres": nd(prof.get("returnOnEquity"), lambda v: pct(v, 1)),
-            "Dernier trimestre publié": qd}
+    end_of = f"au {day(prof['mostRecentQuarter'])}" if prof.get("mostRecentQuarter") else "date non disponible"
+    ratio = lambda k, d=1: nd(prof.get(k), lambda v: pct(v, d))
     with st.container(border=True):
-        card_title(f"Données fondamentales — {t}", f"Source : {prof.get('_source')} · lu le {(prof.get('_date') or '')[:10]}")
-        st.dataframe(pd.Series(rows, name="Valeur").to_frame(), width="stretch")
-        explain("Ces données comptables ne sont pas utilisées par l'optimisation de Markowitz, qui ne regarde que les "
-                "rendements passés. Elles aident à comprendre pourquoi un actif est volatil ou cher.",
-                "Les champs « non disponible » ne sont pas fournis par Yahoo Finance pour cette action ; les valeurs "
-                "sont celles du jour de lecture et ne sont pas historisées.")
+        card_title(f"Comptes : {ASSET_UNIVERSE.get(t, t)}", f"12 derniers mois, {end_of} · {prof['_source']} · Md = milliards")
+        k = st.columns(4)
+        k[0].metric("Chiffre d'affaires", nd(prof.get("revenue"), billions),
+                    pct(prof["revenueGrowth"], 1, signed=True) + " sur un an" if prof.get("revenueGrowth") is not None else None)
+        k[1].metric("Bénéfice net", nd(prof.get("netIncome"), billions))
+        k[2].metric("Bénéfice par action", nd(prof.get("eps"), lambda v: f"{num(v, 2)} {prof.get('currency') or ''}"))
+        k[3].metric("PER", nd(prof.get("trailingPE"), lambda v: num(v, 1)),
+                    help="Cours ÷ bénéfice par action. À 20, l'action vaut 20 ans du bénéfice actuel.")
+        k = st.columns(4)
+        k[0].metric("Marge nette", ratio("profitMargins"), help="Bénéfice net ÷ chiffre d'affaires.")
+        k[1].metric("Rentabilité", ratio("returnOnEquity"),
+                    help="Bénéfice net ÷ moyenne des capitaux propres d'aujourd'hui et d'il y a un an.")
+        k[2].metric("Rendement du dividende", ratio("dividendYield", 2), help="Dividendes de 12 mois ÷ cours.")
+        k[3].metric("Capitalisation", nd(prof.get("marketCap"), billions), help="Cours × nombre d'actions.")
+        st.caption(f"Cours utilisé : {num(float(prices.iloc[-1]), 2)} {cur}, clôture du {prices.index[-1]:%d/%m/%Y}. "
+                   "« Non disponible » : la société ne publie pas ce chiffre, ou il n'a pas pu être vérifié.")
+    if prof.get("annual"):
+        years = pd.DataFrame(prof["annual"])
+        with st.container(border=True):
+            card_title("Les derniers exercices", "Chiffre d'affaires et bénéfice net, en milliards")
+            fig = grouped_bars(pd.DataFrame({"Chiffre d'affaires": years["revenue"].astype(float) / 1e9,
+                                             "Bénéfice net": years["netIncome"].astype(float) / 1e9})
+                               .set_axis([day(x) for x in years["exercice"]]), 300, pct_axis=False,
+                               colors=["#E3C17A", "#63D9A4"])
+            st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
+    if prof.get("facts"):
+        facts = pd.DataFrame(prof["facts"])[["chiffre", "valeur", "unite", "lien", "du", "au", "rapport", "publie", "ligne"]]
+        facts["du"] = facts["du"].fillna("")                  # un solde a une date, pas une période
+        with st.expander("Vérifier chaque chiffre dans son rapport officiel"):
+            st.dataframe(facts, hide_index=True, width="stretch", column_config={
+                "chiffre": "Chiffre", "du": "Du", "au": "Au", "valeur": st.column_config.NumberColumn("Valeur", format="localized"),
+                "unite": "Unité", "ligne": "Ligne du rapport", "rapport": "Rapport", "publie": "Publié le",
+                "lien": st.column_config.LinkColumn("Document", display_text="Ouvrir")})
+            st.download_button("Télécharger (CSV)", facts.to_csv(index=False, sep=";").encode("utf-8-sig"),
+                               f"comptes_{t}.csv", "text/csv", icon=":material/download:")
+    explain("Ces comptes ne servent pas à l'optimisation de Markowitz, qui ne regarde que les rendements passés. Ils aident à "
+            "comprendre pourquoi une action est chère ou agitée.",
+            "12 derniers mois = dernier exercice + trimestres publiés depuis − mêmes trimestres de l'année précédente.")
 
 # ------------------------------------------------------------------ Rôle dans les portefeuilles
 with tabs[4]:
@@ -214,7 +240,7 @@ with tabs[4]:
                    "Poids estimés jusqu'à la date de séparation · contribution mesurée sur la période de test")
         st.dataframe(role.map(lambda v: pct(v, 1)), width="stretch")
         corr = daily[assets].corr()[t].drop(t).sort_values()
-        st.plotly_chart(grouped_bars(corr.to_frame("Corrélation avec " + t), 260, pct_axis=False, colors=["#B57CFF"]),
+        st.plotly_chart(grouped_bars(corr.to_frame("Corrélation avec " + t), 260, pct_axis=False, colors=["#E3C17A"]),
                         width="stretch", config=PLOTLY_CONFIG)
         if len(role):
             heavy = role["Poids"].idxmax()
@@ -226,7 +252,7 @@ with tabs[4]:
 
 # ------------------------------------------------------------------ Comparaison
 with tabs[5]:
-    chosen = st.multiselect("Actions à comparer", assets, default=assets[:4], key="asset_cmp")
+    chosen = st.multiselect("Actions à comparer", assets, default=assets[:4], key="asset_cmp", placeholder="Choisir")
     show_bench = st.toggle("Afficher l'indice de référence", value=bundle.benchmark is not None,
                            disabled=bundle.benchmark is None, key="asset_cmp_b")
     with st.container(border=True):

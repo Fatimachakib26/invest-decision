@@ -36,7 +36,7 @@ with tab_params, st.form("params_form", border=False):
         known = [t for t in p.tickers if t in ASSET_UNIVERSE]
         custom_default = ", ".join(t for t in p.tickers if t not in ASSET_UNIVERSE)
         sel = st.multiselect("Actifs", list(ASSET_UNIVERSE), default=known,
-                             format_func=lambda t: f"{t} — {ASSET_UNIVERSE[t]}")
+                             format_func=lambda t: f"{t} — {ASSET_UNIVERSE[t]}", placeholder="Choisir")
         custom = st.text_input("Autres tickers Yahoo (séparés par des virgules)", custom_default,
                                placeholder="ex. MC.PA, IAM.CS, BTC-USD")
         bench = st.selectbox("Indice de référence", list(BENCHMARKS),

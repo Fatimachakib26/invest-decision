@@ -1,11 +1,14 @@
 # Trois cas de simulation pour le jury : Prudent, Équilibré, Dynamique
 
-Dans l'application : **Plus d'outils → Simulateur**, liste **« 🎓 Cas de présentation »**.
-Choisissez Cas 1, 2 ou 3 : le formulaire se remplit tout seul. Le tableau **« Les 3 cas côte à côte »**,
+Dans l'application : **Plus → Et si… ? → Tous les réglages**, liste **« Partir d'un exemple »**.
+Choisissez Cas 1, 2 ou 3 : les réglages se remplissent tout seuls. Le tableau **« Trois investisseurs côte à côte »**,
 en bas de la page, compare les trois.
 
+Ces trois cas utilisent des répartitions types et des rendements prudents fixes. « Mon plan » et les niveaux de risque de
+« Et si… ? » utilisent la répartition optimisée et les cours réels : leurs chiffres sont différents, c'est normal.
+
 Présentez de préférence avec les **vrais cours** : sur l'accueil, cliquez sur « Commencer » (sans compte), puis
-ouvrez « Plus d'outils ». Si « Utiliser des données fictives » est activé (Mon compte), les chiffres sont différents.
+ouvrez « Plus ». Si « Utiliser des données fictives » est activé (Mon compte), les chiffres sont différents.
 
 ## 1. Ce qui est identique pour les trois (la comparaison est donc juste)
 
@@ -19,7 +22,6 @@ ouvrez « Plus d'outils ». Si « Utiliser des données fictives » est activé 
 | Objectif | 220 000 MAD |
 | Frais | 0,6 % à l'achat, 0,4 % par an |
 | Inflation | 0,7 % par an |
-| Durée choisie au questionnaire | 10 ans : réponse C, « Plus de 5 ans » |
 
 **Seules les réponses sur le risque changent.** Elles changent le profil, et le profil change la répartition.
 
@@ -27,18 +29,15 @@ ouvrez « Plus d'outils ». Si « Utiliser des données fictives » est activé 
 
 | Question | Cas 1 · Prudent | Cas 2 · Équilibré | Cas 3 · Dynamique |
 |---|---|---|---|
-| 1. Durée | Plus de 5 ans (C) | Plus de 5 ans (C) | Plus de 5 ans (C) |
-| 2. Objectif | Préserver le capital (A) | Équilibrer sécurité et rendement (B) | Maximiser la croissance (C) |
-| 3. Baisse de 20 % | Vend (A) | Attend en surveillant (B) | Renforce (C) |
-| 4. Épargne de précaution | Oui, revenus stables (B) | Oui, revenus stables (B) | Oui, forte capacité d'épargne (C) |
-| 5. Connaissances | Débutant (A) | Notions de base (B) | À l'aise (C) |
-| 6. Rendement ou risque | Risque minime, 10 % de baisse au plus (A) | Variations mesurées, 20 % au plus (B) | Fortes variations, 35 % au plus (C) |
-| 7. Besoin de l'argent | Retraits partiels (B) | Retraits partiels (B) | Argent placé à long terme (C) |
-| **Lecture** | **4 réponses A sur 7 → Prudent** | **6 réponses B sur 7 → Équilibré** | **7 réponses C sur 7 → Dynamique** |
+| 1. Montant | 50 000 puis 1 000 MAD par mois | Identique | Identique |
+| 2. Durée | 10 ans | 10 ans | 10 ans |
+| 3. Baisse supportable sans vendre | 10 % au plus | 20 % au plus | 35 % au plus |
+| 4. Épargne de précaution | Oui, besoin possible d'une partie | Oui, besoin possible d'une partie | Oui, l'argent peut rester investi |
+| **Profil** | **Prudent** | **Équilibré** | **Dynamique** |
 
-Lecture : majorité de A → Prudent ; de B → Équilibré ; de C → Dynamique. À égalité, le plus prudent est retenu.
-Règles de prudence : argent nécessaire dans moins de 2 ans ou retrait important possible → Prudent au maximum ;
-pas d'épargne de précaution ou vente en cas de baisse → Équilibré au maximum.
+Lecture : le profil retenu est le plus élevé dont la personne remplit toutes les conditions. Baisse acceptée : 10 % pour
+Prudent, 20 % pour Modéré et Équilibré, 35 % pour Dynamique. Durée : 3 ans au moins pour Modéré, 5 ans pour Équilibré, 8 ans
+pour Dynamique. Sans épargne de précaution : Modéré au maximum ; avec un besoin possible de l'argent : Équilibré au maximum.
 Les baisses de 10, 20 et 35 % sont un choix de l'application, pour comparer la réponse au passé réel du plan.
 
 ## 3. Les répartitions, dans les limites de chaque profil
@@ -77,8 +76,8 @@ Les conclusions restent les mêmes.
 
 1. **« Les trois cas ont exactement les mêmes montants et la même durée. Seules les réponses sur le risque
    changent. »** La différence de résultat vient donc uniquement du profil.
-2. **Le questionnaire décide du profil, pas l'utilisateur.** Une majorité de A, de B ou de C donne Prudent,
-   Équilibré ou Dynamique. Le profil fixe des limites par classe : par exemple, au moins 70 % d'actions pour Dynamique et
+2. **Le questionnaire décide du profil, pas l'utilisateur.** C'est le plus élevé dont la personne remplit toutes
+   les conditions : la baisse acceptée, la durée et l'épargne de précaution. Le profil fixe des limites par classe : par exemple, au moins 70 % d'actions pour Dynamique et
    au plus 15 % pour Prudent.
 3. **Plus de risque donne une médiane plus haute.** On passe de 196 184 à 229 563 MAD, soit +33 379 MAD,
    parce que les actions ont un rendement de long terme supposé plus élevé : 7 %, contre 3,5 % pour les
@@ -95,13 +94,13 @@ Les conclusions restent les mêmes.
 ## 6. Questions probables du jury
 
 - **D'où viennent les rendements ?** Ce sont des hypothèses prudentes de long terme par classe, fixes et
-  documentées dans « Méthode et calculs ». Elles ne sont pas tirées des 10 dernières années, pour ne pas
+  documentées dans « Comment tout est calculé ». Elles ne sont pas tirées des 10 dernières années, pour ne pas
   supposer que le passé récent se répète.
 - **Et la volatilité ?** Elle est calculée sur les vrais cours quotidiens depuis 2015, convertis en MAD
   avec les cours officiels de Bank Al-Maghrib.
 - **Comment sont faites les simulations ?** Le modèle tire au hasard 2 000 trajectoires possibles sur 10 ans (Monte-Carlo). Les cas
   pessimiste, médian et optimiste correspondent aux 10 %, 50 % et 90 % des résultats.
 - **Deux méthodes ?** L'application compare la loi normale au rééchantillonnage des vraies données
-  historiques (expander « Comparer les deux méthodes »). Les deux donnent le même classement des trois profils.
+  historiques (« Pour les experts : les deux méthodes de calcul »). Les deux donnent le même classement des trois profils.
 - **Est-ce une promesse ?** Non. Ce sont des scénarios conditionnels aux hypothèses. Le passé ne garantit pas
   l'avenir, et aucun ordre réel n'est passé.

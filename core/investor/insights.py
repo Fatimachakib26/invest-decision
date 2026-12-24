@@ -48,21 +48,21 @@ def strategy_takeaway(key: str, summary: pd.DataFrame) -> str:
     best_dd = r["pire_baisse"] >= s["pire_baisse"].max() - 1e-12
     med, dd = _pct(r["rendement_median"]), _pct(r["pire_baisse"])
     if best_med and worst_dd:
-        txt = (f"Cette stratégie a eu le meilleur rendement médian dans les tests ({med} par an), mais elle a aussi "
+        txt = (f"Cette stratégie a eu le meilleur rendement habituel dans les tests ({med} par an), mais elle a aussi "
                f"subi la plus forte baisse ({dd}).")
     elif best_med:
-        txt = (f"Cette stratégie a eu le meilleur rendement médian dans les tests ({med} par an), avec des baisses "
+        txt = (f"Cette stratégie a eu le meilleur rendement habituel dans les tests ({med} par an), avec des baisses "
                f"moins fortes que d'autres (pire baisse {dd}).")
     elif best_dd:
         txt = (f"Cette stratégie a le mieux résisté aux baisses (pire baisse {dd}), mais elle a rapporté moins "
-               f"({med} par an en médiane).")
+               f"({med} par an d'habitude).")
     elif worst_dd:
-        txt = (f"Cette stratégie a subi la plus forte baisse ({dd}) sans avoir le meilleur rendement médian "
+        txt = (f"Cette stratégie a subi la plus forte baisse ({dd}) sans avoir le meilleur rendement habituel "
                f"({med} par an) : elle est difficile à justifier.")
     else:
-        txt = f"Cette stratégie est un compromis : {med} par an en médiane, pire baisse {dd}."
+        txt = f"Cette stratégie est un compromis : {med} par an d'habitude, pire baisse {dd}."
     if "equipondere" in summary.index and summary.loc["equipondere", "rendement_median"] > r["rendement_median"]:
-        txt += " Une simple répartition à parts égales a fait mieux en médiane."
+        txt += " Une simple répartition à parts égales a fait mieux, d'habitude."
     return txt
 
 
@@ -71,10 +71,10 @@ def results_takeaway(paid: float, median: float, unfavorable: float, prob_below:
     ni une perte maximale ni une probabilité réelle, seulement un résultat conditionnel au modèle."""
     def m(x: float) -> str:
         return f"{x:,.0f}".replace(",", " ").replace("-", "−") + f" {ccy}"
-    return (f"Selon le modèle, dans {years} ans : valeur médiane {m(median)} pour {m(paid)} versés ; "
-            f"dans 10 % des simulations, moins de {m(unfavorable)}. Ce n'est pas une perte maximale : "
-            f"des résultats plus bas restent possibles. Part des simulations sous le total versé : "
-            f"{prob_below * 100:.0f} %.")
+    return (f"Dans {years} ans, si ça se passe normalement : {m(median)} pour {m(paid)} investis (rendement de "
+            f"{_pct(median / paid - 1, 0)}). 1 fois sur 10, moins de {m(unfavorable)}. Ce n'est pas une perte maximale : "
+            f"un résultat plus bas reste possible. Risque de finir avec moins que le capital investi : "
+            f"{prob_below * 100:.0f} % des simulations.")
 
 
 def risk_takeaway(drawdown: float, loss_amount: float, accepted: float, ccy: str) -> str:
@@ -138,7 +138,7 @@ def fee_impact(gross: float, net: float, paid: float) -> dict:
 def fee_takeaway(fi: dict, years: int, ccy: str) -> str:
     def m(x: float) -> str:
         return f"{x:,.0f}".replace(",", " ") + f" {ccy}"
-    txt = (f"Sur {years} ans, les frais réduisent le résultat médian estimé de {m(fi['ecart'])} "
+    txt = (f"Sur {years} ans, les frais réduisent le résultat estimé de {m(fi['ecart'])} "
            f"({_pct(fi['part_du_resultat'])} du montant final)")
     if fi["part_du_gain"] is not None:
         txt += f", soit {_pct(fi['part_du_gain'], 0)} du gain que vous auriez eu sans frais"

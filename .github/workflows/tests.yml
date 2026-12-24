@@ -1,4 +1,4 @@
-name: Tests QuantInvest Pro
+name: Tests Invest Décision
 
 # Vérification avant chaque mise à jour : tests automatiques + recherche d'erreurs de code
 on:
@@ -17,7 +17,7 @@ jobs:
           cache-dependency-path: requirements.txt
       - name: Installer les dépendances
         run: pip install -r requirements.txt pyflakes
-      - name: Rechercher les erreurs de code (espace investisseur)
-        run: pyflakes app.py components/investor_ui.py components/example.py components/sidebar.py core/investor views/investor
+      - name: Rechercher les erreurs de code
+        run: pyflakes app.py config.py lancer.py core backend components views scripts tests
       - name: Lancer les tests automatiques
         run: python -m pytest -q tests

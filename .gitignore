@@ -8,3 +8,5 @@ data/users/
 data/feedback/
 data/alerts/
 livrables/
+.venv/
+data/run/

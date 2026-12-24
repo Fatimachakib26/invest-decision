@@ -13,3 +13,12 @@ def synthetic_returns(n_days: int = 1500, seed: int = 42) -> pd.DataFrame:
     cov = corr * np.outer(vol, vol)
     r = rng.multivariate_normal(mu, cov, size=n_days)
     return pd.DataFrame(r, index=pd.bdate_range("2018-01-01", periods=n_days), columns=ASSETS)
+
+
+def make_prices(tickers: list[str], start: str, end: str, seed: int = 42) -> pd.DataFrame:
+    """Cours quotidiens corrélés, un par ticker, sur les jours ouvrés de [start, end]."""
+    rng = np.random.default_rng(seed)
+    idx = pd.bdate_range(start, end)
+    market = rng.normal(0.0004, 0.010, len(idx))
+    r = {t: 0.8 * market + rng.normal(0.0002, 0.008 + 0.001 * i, len(idx)) for i, t in enumerate(tickers)}
+    return 100 * (1 + pd.DataFrame(r, index=idx)).cumprod()

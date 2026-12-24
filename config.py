@@ -164,25 +164,25 @@ class AppParams:
 # Palette (dupliquée dans style.css sous forme de variables CSS)
 # --------------------------------------------------------------------------- #
 COLORS = {
-    "bg0": "#0B0A0F",
-    "bg1": "#19161F",
+    "bg0": "#0A2A1F",
+    "bg1": "#133D2E",
     "card": "rgba(255,255,255,0.03)",
-    "border": "#221F2B",
-    "text": "#EFEDF5",
-    "muted": "#9B98AA",
-    "grid": "#221F2B",
-    "violet": "#B57CFF",
-    "violet2": "#B57CFF",
-    "blue": "#6F7284",
-    "cyan": "#ECD9FF",
-    "pink": "#E879C9",
-    "amber": "#A9A3C2",
-    "up": "#B57CFF",
-    "down": "#E879C9",
+    "border": "#1D4C3A",
+    "text": "#F5F1E6",
+    "muted": "#A3B8AD",
+    "grid": "#1D4C3A",
+    "violet": "#E3C17A",
+    "violet2": "#E3C17A",
+    "blue": "#6E8C7E",
+    "cyan": "#8CB8E8",
+    "pink": "#FF9277",
+    "amber": "#9FB8AC",
+    "up": "#63D9A4",
+    "down": "#FF9277",
 }
 # Ordre des séries : accent, puis couleurs bien distinctes et lisibles sur fond sombre
 SERIES_COLORS = [
-    "#B57CFF", "#ECD9FF", "#E879C9", "#A9A3C2",
-    "#6F7284", "#FFFFFF", "#8552CC", "#F6B9E4",
-    "#CBA3FF", "#9C4C87", "#D3CFE0", "#4F4A66",
+    "#E3C17A", "#63D9A4", "#8CB8E8", "#FF9277",
+    "#F5F1E6", "#C9A4E0", "#A8873F", "#3E9C78",
+    "#FFC4B3", "#5E86B5", "#D5DED8", "#6E8C7E",
 ]

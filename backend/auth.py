@@ -4,6 +4,8 @@
   (200 000) sont renforcées à la connexion suivante.
 - Verrouillage : 5 échecs en 15 minutes bloquent l'identifiant jusqu'à la fin de cette fenêtre.
 - Sessions : jeton aléatoire de 256 bits ; seule son empreinte est stockée, il expire et se révoque.
+- Mot de passe oublié : code de secours aléatoire (79 bits), stocké sous forme d'empreinte, valable une fois,
+  soumis au même verrouillage que la connexion.
 """
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ from backend.db import Database
 ITERATIONS = 600_000
 MAX_FAILURES, WINDOW = 5, timedelta(minutes=15)
 SESSION_DAYS = 14
+CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"     # sans I, L, O, 0 ni 1, faciles à confondre
 USERNAME_RE = re.compile(r"^[a-z0-9_.-]{3,30}$")
 
 
@@ -30,6 +33,7 @@ class Login:
     ok: bool
     username: str = ""
     message: str = ""
+    locked: bool = False                                # trop d'essais : mot de passe non vérifié
 
 
 def norm(username: str) -> str:
@@ -102,18 +106,26 @@ def register(db: Database, username: str, password: str, confirm: str, display_n
     return []
 
 
+def _locked(con: sa.Connection, username: str) -> str:
+    """Message d'attente si l'identifiant a trop d'échecs récents, sinon une chaîne vide."""
+    fails = con.execute(sa.select(S.login_attempts.c.at).where(
+        S.login_attempts.c.username == username, S.login_attempts.c.at > S.utcnow() - WINDOW)
+        .order_by(S.login_attempts.c.at)).scalars().all()
+    if len(fails) < MAX_FAILURES:
+        return ""
+    wait = max(1, int((fails[-MAX_FAILURES] + WINDOW - S.utcnow()).total_seconds() // 60) + 1)
+    return f"Trop d'essais. Par sécurité, réessayez dans {wait} min."
+
+
 def login(db: Database, username: str, password: str) -> Login:
     username = norm(username)[:30]
     since = S.utcnow() - WINDOW
     with db.read() as con:
-        fails = con.execute(sa.select(S.login_attempts.c.at).where(
-            S.login_attempts.c.username == username, S.login_attempts.c.at > since)
-            .order_by(S.login_attempts.c.at)).scalars().all()
+        wait = _locked(con, username)
         row = con.execute(sa.select(S.users.c.id, S.users.c.password_hash)
                           .where(S.users.c.username == username)).first()
-    if len(fails) >= MAX_FAILURES:
-        wait = max(1, int((fails[-MAX_FAILURES] + WINDOW - S.utcnow()).total_seconds() // 60) + 1)
-        return Login(False, username, f"Trop d'essais. Par sécurité, réessayez dans {wait} min.")
+    if wait:
+        return Login(False, username, wait, locked=True)
     ok = verify_password(password, row.password_hash if row else _DUMMY) and row is not None   # même durée si inconnu
     with db.tx() as con:
         if not ok:
@@ -170,8 +182,9 @@ def change_password(db: Database, username: str, current: str, new: str, confirm
     errs = check_password(new, confirm)
     if errs:
         return errs
-    if not login(db, username, current).ok:
-        return ["Le mot de passe actuel est incorrect."]
+    check = login(db, username, current)
+    if not check.ok:
+        return [check.message if check.locked else "Le mot de passe actuel est incorrect."]
     stored = hash_password(new)
     with db.tx() as con:
         uid = user_id(con, username)
@@ -181,10 +194,62 @@ def change_password(db: Database, username: str, current: str, new: str, confirm
     return []
 
 
+def _clean_code(code: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", (code or "").upper())
+
+
+def create_recovery_code(db: Database, username: str) -> str:
+    """Nouveau code de secours : il remplace le précédent et n'est affiché qu'une fois."""
+    raw = "".join(secrets.choice(CODE_ALPHABET) for _ in range(16))
+    with db.tx() as con:
+        uid = user_id(con, username)
+        if uid is None:
+            raise KeyError("Compte introuvable.")
+        con.execute(S.recovery_codes.delete().where(S.recovery_codes.c.user_id == uid))
+        con.execute(S.recovery_codes.insert().values(user_id=uid, code_hash=_digest(raw)))
+        audit(con, uid, "code_de_secours_cree")
+    return "-".join(raw[i:i + 4] for i in range(0, 16, 4))
+
+
+def has_recovery_code(db: Database, username: str) -> bool:
+    with db.read() as con:
+        return con.execute(sa.select(S.recovery_codes.c.user_id).where(
+            S.recovery_codes.c.user_id == user_id(con, username))).scalar() is not None
+
+
+def reset_password(db: Database, username: str, code: str, new: str, confirm: str) -> list[str]:
+    """Mot de passe oublié : le code de secours permet d'en choisir un autre. Il ne sert qu'une fois."""
+    errs = check_password(new, confirm)
+    if errs:
+        return errs
+    username = norm(username)[:30]
+    with db.read() as con:
+        wait = _locked(con, username)
+        row = con.execute(sa.select(S.recovery_codes.c.user_id, S.recovery_codes.c.code_hash).join(
+            S.users, S.users.c.id == S.recovery_codes.c.user_id).where(S.users.c.username == username)).first()
+    if wait:
+        return [wait]
+    ok = hmac.compare_digest(_digest(_clean_code(code)), row.code_hash if row else "0" * 64) and row is not None
+    stored = hash_password(new) if ok else ""
+    with db.tx() as con:
+        # Le code est supprimé en premier : deux demandes simultanées ne peuvent pas l'utiliser toutes les deux
+        used = ok and con.execute(S.recovery_codes.delete().where(S.recovery_codes.c.user_id == row.user_id,
+                                                                  S.recovery_codes.c.code_hash == row.code_hash)).rowcount
+        if not used:
+            con.execute(S.login_attempts.insert().values(username=username, at=S.utcnow()))
+            return ["Identifiant ou code de secours incorrect."]
+        con.execute(S.users.update().where(S.users.c.id == row.user_id).values(password_hash=stored))
+        con.execute(S.sessions.delete().where(S.sessions.c.user_id == row.user_id))
+        con.execute(S.login_attempts.delete().where(S.login_attempts.c.username == username))
+        audit(con, row.user_id, "mot_de_passe_reinitialise")
+    return []
+
+
 def delete_account(db: Database, username: str, password: str) -> list[str]:
     """Efface le compte et toutes ses données (plans, opérations, alertes, journal)."""
-    if not login(db, username, password).ok:
-        return ["Mot de passe incorrect : le compte n'a pas été supprimé."]
+    check = login(db, username, password)
+    if not check.ok:
+        return [check.message if check.locked else "Mot de passe incorrect : le compte n'a pas été supprimé."]
     with db.tx() as con:
         con.execute(S.alerts_sent.delete().where(S.alerts_sent.c.key.startswith(norm(username) + "#", autoescape=True)))
         con.execute(S.users.delete().where(S.users.c.username == norm(username)))

@@ -1,95 +1,100 @@
 """Accueil : où en est mon plan, et la seule chose à faire maintenant."""
 from __future__ import annotations
 
+import html as h
+
 import streamlit as st
 
-from components.investor_ui import disclaimer, load_market, money
-from components.simple_ui import allocation, hero, panel_title
+from components.investor_ui import disclaimer, load_market, money, pct, plan_names
+from components.simple_ui import allocation, big_number, panel_title, title
 from components.theme import html
 from core.investor.accounts import Accounts
 from core.investor.markets import MARKETS
 from core.investor.notify import plan_alerts
 from core.investor.review import snapshot
-from core.investor.simple_plan import SIMPLE_NAMES
+from core.investor.simple_plan import SIMPLE_NAMES, SIMPLE_TEXT
 
 ss = st.session_state
-user, name = ss.get("user"), ss.get("user_name", "")
+user, name = ss.get("user"), h.escape(ss.get("user_name", ""))      # inséré dans du HTML
 inv = ss.get("inv", {})
 plans = Accounts().plans(user) if user else []
 
 # Conseils courts selon l'alerte la plus importante (détail : page de suivi)
 ADVICE = {
-    "perte": ("Votre plan a beaucoup baissé", "Ne vendez pas dans l'urgence. Relisez votre plan et votre durée avant toute décision."),
-    "reequilibrage": ("Votre répartition a bougé", "Dirigez vos prochains versements vers les placements en retard."),
-    "concentration": ("Un placement prend trop de place", "Répartissez vos prochains versements sur les autres."),
+    "perte": ("Votre plan a beaucoup baissé", "Ne vendez pas dans l'urgence : vendre maintenant rend la perte définitive. Relisez d'abord votre plan."),
+    "reequilibrage": ("Un placement a pris de l'avance", "Mettez vos prochains versements sur ceux qui sont en retard. Rien à vendre."),
+    "concentration": ("Un placement prend trop de place", "Mettez vos prochains versements sur les autres."),
 }
 
 
 def empty() -> None:
     started = bool(inv.get("answers"))
-    html(f'<h1 class="s-h1 sm">{"Bonjour " + name if user else "Bienvenue"}</h1>'
-         f'<p class="s-lead">{"Votre questionnaire vous attend là où vous l\'avez laissé." if started else "Vous n\'avez pas encore de plan. Il se construit en 2 minutes."}</p>')
-    if st.button("Reprendre" if started else "Faire mon plan →", type="primary", width="stretch"):
+    title(f"Bonjour {name}." if user and name else "Votre plan commence ici.",
+          "Vos réponses vous attendent là où vous les avez laissées." if started else
+          "4 questions, 2 minutes. Vous verrez ce que votre argent peut devenir.")
+    if st.button("Reprendre" if started else "Faire mon plan", type="primary", key="cta_start"):
         st.switch_page("views/investor/plan.py")
 
 
+def pick_plan() -> dict:
+    if len(plans) == 1:
+        return plans[0]
+    labels = plan_names(plans)
+    with st.container(key="pick_plan"):
+        pick = st.selectbox("Plan", list(labels)[::-1], format_func=labels.get, label_visibility="collapsed")
+    return next(q for q in plans if q["id"] == pick)
+
+
+def headline(p: dict, s: dict) -> None:
+    """Le chiffre du jour : la valeur du plan, ou la somme placée avant la première séance."""
+    c = p["devise"]
+    day = f'{p["enregistre_le"][8:10]}/{p["enregistre_le"][5:7]}/{p["enregistre_le"][:4]}'
+    side = []
+    if s["valeur"] is None:
+        label, value = "Votre plan", money(p["initial"], c)
+        sub = f"Enregistré le {day}. Sa valeur s'affichera ici dès le prochain jour de bourse."
+    else:
+        gain = s["gain_net"]
+        label, value = "Votre investissement vaut aujourd'hui", money(s["valeur"], c)
+        sub = f"Pour {money(p['initial'], c)} investis le {day}. Vos versements de chaque mois ne sont pas comptés ici."
+        side += [("Gain" if gain >= 0 else "Perte", f'{"+" if gain >= 0 else ""}{money(gain, c)}', "good" if gain >= 0 else "bad"),
+                 ("Rendement (ROI)", pct(gain / p["initial"], 1, True), "good" if gain >= 0 else "bad")] if p["initial"] else []
+    nd, amount = s["prochain_versement"]
+    if amount:
+        side.append((f"Prochain versement, le {nd:%d/%m/%Y}", money(amount, c), ""))
+    big_number(f"Bonjour {name}. {label}" if name else label, value, sub, side)
+
+
 def overview() -> None:
-    p = plans[-1]
-    if len(plans) > 1:
-        labels = {q["id"]: f"Plan du {q['enregistre_le'][8:10]}/{q['enregistre_le'][5:7]}/{q['enregistre_le'][:4]} · "
-                           f"{money(q['initial'], q['devise'])}" for q in reversed(plans)}
-        with st.container(key="pick_plan"):
-            pick = st.selectbox("Plan", list(labels), format_func=labels.get, label_visibility="collapsed")
-        p = next(q for q in plans if q["id"] == pick)
+    p = pick_plan()
     c, m = p["devise"], MARKETS[p["marche_code"]]
     d = load_market(p["marche_code"], c)
     if d is None:
-        html(f'<h1 class="s-h1 sm">Bonjour {name}</h1>')
         return
-    s = snapshot(p, d["prix"])
-    day = f'{p["enregistre_le"][8:10]}/{p["enregistre_le"][5:7]}/{p["enregistre_le"][:4]}'
-    if s["valeur"] is None:
-        lead = "Le suivi de valeur commence à la prochaine séance de bourse."
-        tiles = [("Montant du plan", money(p["initial"], c), f"enregistré le {day}")]
-    else:
-        gain = s["gain_net"]
-        lead = f"Votre plan est suivi depuis le {day}. Les gains sont calculés hors versements mensuels."
-        tiles = [("Valeur estimée aujourd'hui", money(s["valeur"], c), "cours de clôture"),
-                 ("Gain ou perte", f'<em class="{"qi-up" if gain >= 0 else "qi-down"}">{"+" if gain >= 0 else ""}{money(gain, c)}</em>',
-                  f"depuis le {day}")]
-    nd, amount = s["prochain_versement"]
-    if amount:
-        tiles.append(("Prochain versement", money(amount, c), f"prévu le {nd:%d/%m/%Y}"))
-    if years := int(p.get("horizon") or 0):
-        tiles.append(("Durée prévue", f'{years} an{"s" if years > 1 else ""}', "choisie dans votre plan"))
-    hero("Mon plan", f"Bonjour {name}", lead, tiles)
-
+    headline(p, snapshot(p, d["prix"]))
     known = {a.ticker for a in m.assets}
     names = {t: SIMPLE_NAMES.get(t, m.asset(t).nom) for t in p["poids"] if t in known}
     kinds = {a["id"].split(":")[0]: a for a in plan_alerts(p, d["prix"], names)}
     kind = next((k for k in ADVICE if k in kinds), None)
     with st.container(key="cols_home"):
-        left, right = st.columns([1.7, 1])
-    with left.container(border=True, height="stretch"):
-        panel_title("Ma répartition", "Part de chaque placement dans la somme de départ")
+        left, right = st.columns([1.15, 1])
+    with left.container(key="card_alloc", height="stretch"):
+        panel_title("Où est investi votre argent")
         allocation([{"nom": names.get(t, t), "classe": m.asset(t).classe if t in known else "", "part": w,
-                     "montant": p["initial"] * w} for t, w in sorted(p["poids"].items(), key=lambda x: -x[1])], c)
-    with right.container(border=True, height="stretch"):
-        panel_title("À faire")
+                     "montant": p["initial"] * w, "aide": SIMPLE_TEXT.get(t, "")} for t, w in sorted(p["poids"].items(), key=lambda x: -x[1])], c)
+    with right.container(key="card_todo", height="stretch"):
+        head, text = ADVICE[kind] if kind else ("Rien à faire aujourd'hui", "Tout suit son cours. Continuez vos versements, sans regarder tous les jours.")
+        html(f'<div class="s-todo{" warn" if kind else ""}"><b>{head}</b><p>{text}</p></div>')
         if kind:
-            title, text = ADVICE[kind]
-            html(f'<div class="s-todo warn"><b>{title}</b><p>{text}</p></div>')
             with st.expander("Voir les chiffres"):
                 st.markdown(kinds[kind]["texte"])
-        else:
-            html('<div class="s-todo"><b>Rien pour le moment</b><p>Votre plan suit son cours. Continuez vos versements.</p></div>')
-        if st.button("Modifier ce plan", width="stretch"):
+        if st.button("Modifier mon plan", width="stretch", type="primary" if kind else "secondary"):
             ss["follow_id"] = p["id"]
             st.switch_page("views/investor/follow.py")
-        if st.button("Noter mes achats réels", width="stretch"):
+        if st.button("Noter un achat", width="stretch"):
             st.switch_page("views/investor/portfolio.py")
-    st.caption("Valeur simulée à partir des cours de clôture : seuls vos achats réels, chez votre banque, comptent."
-               + (" Données fictives." if ss.get("demo") else ""))
+    st.caption("Ce suivi suppose que vous avez acheté ces placements le jour du plan. Pour suivre vos vrais achats : « Noter un achat »."
+               + (" Données inventées." if ss.get("demo") else ""))
 
 
 with st.container(key="wide_dash" if plans else "narrow_dash"):

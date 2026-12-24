@@ -119,8 +119,8 @@ def market_reading(perf: pd.DataFrame, classes: dict[str, str], class_names: dic
     out = []
     cs = class_summary(perf, classes, "1A")
     if len(cs) >= 2:
-        out.append(f"Sur un an, la meilleure classe est « {class_names.get(cs.index[0], cs.index[0])} » "
-                   f"({_p(cs.iloc[0])} en moyenne) et la plus faible « {class_names.get(cs.index[-1], cs.index[-1])} » "
+        out.append(f"Sur un an, la famille au meilleur rendement est « {class_names.get(cs.index[0], cs.index[0])} » "
+                   f"({_p(cs.iloc[0])} en moyenne), la plus faible « {class_names.get(cs.index[-1], cs.index[-1])} » "
                    f"({_p(cs.iloc[-1])}).")
     m = perf["1M"].dropna()
     if len(m):

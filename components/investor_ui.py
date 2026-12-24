@@ -4,6 +4,10 @@ formats français, données en cache.
 """
 from __future__ import annotations
 
+import logging
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from datetime import date, timedelta
 
 import pandas as pd
@@ -17,6 +21,17 @@ money, pct, sources_text = formats.money, formats.pct, formats.sources_text   # 
 # --------------------------------------------------------------------------- #
 # Assistant et aides
 # --------------------------------------------------------------------------- #
+def plan_names(plans: list[dict]) -> dict[str, str]:
+    """Nom de chaque plan enregistré. Deux plans semblables reçoivent un numéro, pour pouvoir choisir l'un ou l'autre."""
+    out: dict[str, str] = {}
+    for p in plans:
+        d = p["enregistre_le"]
+        name = f"Plan du {d[8:10]}/{d[5:7]}/{d[:4]} · {p['profil']} · {money(p['initial'], p['devise'])}"
+        same = sum(v.split(" · n° ")[0] == name for v in out.values())
+        out[p["id"]] = f"{name} · n° {same + 1}" if same else name
+    return out
+
+
 def assistant(*messages: str, alerts: list[str] | None = None, tips: list[str] | None = None) -> None:
     """Bulle de l'assistant : explications, conseils et alertes de l'étape."""
     with st.chat_message("assistant", avatar=":material/explore:"):
@@ -143,23 +158,27 @@ def market_prices(market_code: str, currency: str, nonce: int = 0) -> dict:
 
 
 @st.cache_data(ttl=6 * 3600, show_spinner=False)
-def pe_ratios(tickers: tuple[str, ...]) -> dict[str, float | None]:
-    from core.fundamentals import get_profile
-    out = {}
-    for t in tickers:
+def pe_ratios(prices: tuple[tuple[str, float], ...]) -> dict[str, float | None]:
+    """PER : dernier cours (en dollars) ÷ bénéfice par action des 12 derniers mois."""
+    from core.fundamentals import get_profile, with_price
+
+    def one(item: tuple[str, float]) -> float | None:
+        ticker, price = item
         try:
-            out[t] = get_profile(t).get("trailingPE")
+            return with_price(get_profile(ticker), price).get("trailingPE")
         except Exception:
-            out[t] = None
-    return out
+            logging.getLogger(__name__).warning("PER de %s indisponible", ticker, exc_info=True)
+            return None
+    with ThreadPoolExecutor(4) as pool:
+        return dict(zip([t for t, _ in prices], pool.map(one, prices)))
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
 def news(query: str, n: int = 8) -> list[dict]:
-    """Actualités Yahoo Finance (recherche yfinance). Liste vide si indisponible."""
-    import yfinance as yf
+    """Actualités Yahoo Finance. Liste vide si indisponible."""
+    from core import yahoo
     try:
-        items = yf.Search(query, news_count=n).news or []
+        items = yahoo.news(query, n)
     except Exception:
         return []
     out = []
@@ -170,16 +189,24 @@ def news(query: str, n: int = 8) -> list[dict]:
     return out
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def press(topic: str, n: int = 12) -> list[dict]:
+    """Presse économique en français."""
+    from core.investor.news import latest
+    return latest(topic, n)
+
+
 def show_news(items: list[dict], empty_link: str = "https://finance.yahoo.com/news/") -> None:
     if not items:
-        st.info(f"Actualités indisponibles pour le moment (connexion à Yahoo Finance impossible). "
-                  f"Consultez-les directement : {empty_link}")
+        st.info(f"Les actualités ne répondent pas pour le moment. Vous pouvez les lire ici : {empty_link}")
         return
-    for it in items:
-        d = it["date"].strftime("%d/%m/%Y %H:%M") if it["date"] is not None else ""
+    import html as h
+    for it in items:                                   # textes reçus d'un service externe : échappés
+        d = it["date"].strftime("%d/%m/%Y") if it["date"] is not None else ""
         tk = " · ".join(it["tickers"][:5])
-        html(f'<div class="qi-news"><a href="{it["lien"]}" target="_blank" rel="noopener">{it["titre"]}</a>'
-             f'<div class="qi-news-meta">{it["editeur"]} · {d}{" · " + tk if tk else ""}</div></div>')
+        link = it["lien"] if str(it["lien"]).startswith(("https://", "http://")) else empty_link
+        html(f'<div class="qi-news"><a href="{h.escape(link)}" target="_blank" rel="noopener">{h.escape(it["titre"])}</a>'
+             f'<div class="qi-news-meta">{h.escape(it["editeur"])} · {d}{" · " + h.escape(tk) if tk else ""}</div></div>')
 
 
 # --------------------------------------------------------------------------- #
@@ -195,12 +222,12 @@ def today_fr(d: date | None = None) -> str:
     return f"{JOURS[d.weekday()].capitalize()} {d.day} {MOIS[d.month - 1]} {d.year}"
 
 
-def page_header(title: str, subtitle: str = "", kicker: str = "") -> None:
-    """En-tête identique sur toutes les pages : surtitre, titre, sous-titre."""
+def page_header(title: str, subtitle: str = "") -> None:
+    """En-tête identique sur toutes les pages : titre et une phrase."""
     import html as h
-    html(f'<div class="qi-head">{f"<div class=qi-head-k>{h.escape(kicker)}</div>" if kicker else ""}'
-         f'<h1 class="qi-head-t">{h.escape(title)}</h1>'
-         f'{f"<div class=qi-head-s>{h.escape(subtitle)}</div>" if subtitle else ""}</div>')
+    html(f'<div class="qi-head">'
+         f'<h1 class="qi-head-t">{h.escape(formats.fr(title))}</h1>'
+         f'{f"<div class=qi-head-s>{h.escape(formats.fr(subtitle))}</div>" if subtitle else ""}</div>')
 
 
 def section(title: str, caption: str = "") -> None:
@@ -232,16 +259,34 @@ def demo_market(market_code: str, currency: str) -> dict:
     return demo_prices(market_code, currency)
 
 
-def load_market(market_code: str, currency: str) -> dict | None:
+def prefetch_market(market_code: str, currency: str) -> None:
+    """Prépare les cours en arrière-plan. Une seule demande par session et par marché ; un échec est sans effet :
+    `load_market` refait la demande et l'explique."""
+    key = f"_prefetch_{market_code}_{currency}_{date.today()}"
+    if st.session_state.get(key):
+        return
+    st.session_state[key] = True
+
+    def run() -> None:
+        try:
+            market_prices(market_code, currency, 0)
+        except Exception:
+            logging.getLogger(__name__).info("Préparation des cours impossible", exc_info=True)
+    threading.Thread(target=run, name="cours", daemon=True).start()
+
+
+def load_market(market_code: str, currency: str, spinner: bool = True) -> dict | None:
     """Cours du marché (fictifs en mode démo). Affiche un état explicite en cas d'échec."""
     if st.session_state.get("demo"):
         return demo_market(market_code, currency)
     try:
-        with st.spinner("Chargement des cours…"):
+        with st.spinner("Chargement des cours…") if spinner else nullcontext():
             return market_prices(market_code, currency, st.session_state.get("inv_nonce", 0))
     except Exception as exc:
-        st.error(f"Les cours n'ont pas pu être chargés ({exc}). Vérifiez votre connexion puis réessayez, "
-                 "ou utilisez le mode démo.", icon=":material/cloud_off:")
+        logging.getLogger(__name__).warning("Cours indisponibles", exc_info=True)
+        st.error("Les cours n'ont pas pu être chargés. Vérifiez votre connexion Internet puis réessayez, ou utilisez les "
+                 "données fictives (page « Mon compte »).", icon=":material/cloud_off:")
+        st.caption(f"Détail technique : {exc}")
         if st.button("↻ Réessayer", key=f"retry_{market_code}_{currency}"):
             st.session_state["inv_nonce"] = st.session_state.get("inv_nonce", 0) + 1
             market_prices.clear()

@@ -32,6 +32,7 @@ from components.investor_ui import (
 )
 from components.opportunity_ui import next_actions
 from components.plan_data import strategies
+from components.simple_ui import expert_intro, outcomes
 from components.theme import html
 from config import COLORS
 from core.investor import accounts as acc
@@ -67,7 +68,6 @@ from core.investor.opportunity import (
 from core.investor.planner import SITUATION, Planner
 from core.investor.profile import (
     DONT_KNOW,
-    LETTERS,
     LIMITS,
     ORDER,
     PROFILES,
@@ -93,12 +93,13 @@ from core.investor.suitability import COMPATIBLE
 from core.investor.suitability import ICONS as SUIT_ICONS
 
 inv = st.session_state.setdefault("inv", {"step": 0, "reached": 0})
+inv.setdefault("step", 0)                              # « Mon plan » crée des réponses sans numéro d'étape
 LABELS = ["Marché et objectif", "Vos réponses", "Votre profil", "Placements",
           "Stratégies", "Résultats", "Risques", "Synthèse"]
 # 3 étapes visibles, chacune regroupant un ou plusieurs écrans
 STAGES = [("Mon profil", [0, 1, 2]), ("Mes placements", [3, 4, 5, 6]), ("Ma synthèse", [7])]
 Q = {k: (q, opts) for k, q, opts in QUESTIONS}
-# Une seule question par écran : les montants, puis les 7 questions du profil (la durée répond à « horizon »)
+# Une seule question par écran : les montants, puis les 3 questions du profil (la durée répond à « horizon »)
 SCREENS = ["initial", "duree", *[k for k in Q if k != "horizon"]]
 CLASS_COLORS = {"actions": COLORS["violet2"], "obligations": COLORS["blue"], "or": COLORS["amber"],
                 "immobilier": COLORS["pink"], "monetaire": COLORS["cyan"]}
@@ -107,9 +108,8 @@ N_STOCKS = {"conservateur": 1, "modere": 2, "equilibre": 3, "agressif": 5}
 
 
 def answer_text(key: str, i: int, opts: list[str]) -> str:
-    """Réponse avec sa lettre ; la question « compromis » affiche la baisse acceptée en argent."""
-    texts = loss_options(float(inv.get("initial", 0) or 0), ccy()) if key == "compromis" else opts
-    return f"{LETTERS[i]} · {texts[i]}"
+    """Réponse affichée ; la question « compromis » montre la baisse acceptée en argent."""
+    return (loss_options(float(inv.get("initial", 0) or 0), ccy()) if key == "compromis" else opts)[i]
 
 
 def cls_name(c: str) -> str:
@@ -320,7 +320,7 @@ def donut(w: pd.Series, height: int = 230) -> go.Figure:
 # Étapes
 # --------------------------------------------------------------------------- #
 def step_market() -> None:
-    st.page_link("views/investor/example.py", label="Première fois ? Démonstration guidée (2 min)", icon=":material/visibility:")
+    st.page_link("views/investor/example.py", label="Un exemple pas à pas", icon=":material/visibility:")
     c1, c2 = st.columns(2)
     res_opts = ["MA", "AUTRE"]
     res = c1.radio("Votre pays de résidence", res_opts,
@@ -368,7 +368,7 @@ def step_market() -> None:
                  f"actions<br>Classes : "
                  + ", ".join(sorted({cls_name(a.classe) for a in m.assets})))
         if inv.get("market", "MA") == "MA" or inv.get("residence", "MA") == "MA":
-            st.caption("Placements étrangers : accès non confirmé, résultats simulés.")
+            st.caption("Placements à l'étranger : demandez à votre banque si vous pouvez les acheter. Résultats simulés.")
     data_banner(data())
     situation_form()
     if st.toggle("Paramètres avancés", value=inv.get("advanced", False),
@@ -484,7 +484,7 @@ def step_questions() -> None:
                    "lisse le prix d'achat.")
         prudent = 300.0 * k / 10
     elif key == "duree":
-        st.markdown("### Pendant combien d'années pouvez-vous laisser cet argent placé ?")
+        st.markdown("### Pendant combien d'années pouvez-vous laisser cet argent placé ?")
         _init("w_duree", int(inv.get("horizon", 8)))
         inv["horizon"] = int(st.slider("Durée en années", 1, 30, key="w_duree"))
         answers["horizon"] = horizon_answer(inv["horizon"])
@@ -559,7 +559,6 @@ def step_profile() -> None:
              f'<div class="qi-big">{p0.nom}</div>'
              f'<div>Tolérance (questionnaire) : <b>{PROFILES[res.profil].nom}</b> · {res.detail}</div>'
              f'<div>Capacité financière : <b>{PROFILES[cap.plafond].nom + " au maximum" if cap.plafond else ("pas de limite" if not cap.manquantes else "incomplète")}</b></div></div>')
-        st.caption(" · ".join(f"{x} : {res.compte[x]}" for x in LETTERS))
     with c2:
         st.markdown(f"{p0.description}\n\n- Baisse possible : jusqu'à **{pct(p0.perte_max, 0)}** "
                     f"({money(inv.get('initial', 0) * p0.perte_max, ccy())})\n"
@@ -596,11 +595,9 @@ def step_profile() -> None:
             st.rerun()
     why(("**Les réponses qui comptent le plus**\n" + "\n".join(
         f"- « {a} » : {e}" for q, a, e in infl) + "\n\n" if infl else "")
-        + "| Question | Réponse | Lettre |\n|---|---|---|\n" + "\n".join(
-        f"| {q} | {a} | {x} |" for q, a, x in res.contributions)
-        + f"\n\n**Lecture : {res.detail}. En cas d'égalité, le profil le plus prudent est retenu.**\n\n"
-        + "| Réponses | Profil |\n|---|---|\n" + "\n".join(f"| {PROFILES[k_].regle} | {PROFILES[k_].nom} |" for k_ in ORDER)
-        + "\n\nLes règles de prudence ne peuvent que rendre le profil plus prudent.\n\n" + LIMITS,
+        + "| Question | Réponse |\n|---|---|\n" + "\n".join(f"| {q} | {a} |" for q, a, _ in res.contributions)
+        + "\n\n| Baisse acceptée | Profil |\n|---|---|\n" + "\n".join(f"| {PROFILES[k_].regle} | {PROFILES[k_].nom} |" for k_ in ORDER)
+        + "\n\nLe bon profil est le plus élevé dont vous remplissez toutes les conditions : la baisse acceptée, le nombre d'années conseillé (2, 3, 5 ou 8 ans) et l'épargne de précaution.\n\n" + LIMITS,
         "Pourquoi ce profil ?")
     opts = ORDER
     sel = st.radio("Profil retenu", opts,
@@ -629,7 +626,8 @@ def step_stocks() -> None:
     m, prof = market(), inv["profile"]
     stocks = [s for s in m.stocks() if s in r.columns]
     with st.spinner("Notation des actions…"):
-        pe = ({t: DEMO_PE.get(t) for t in stocks} if st.session_state.get("demo") else pe_ratios(tuple(stocks)))
+        pe = ({t: DEMO_PE.get(t) for t in stocks} if st.session_state.get("demo") else
+              pe_ratios(tuple((t, float(data()["natifs"][t].iloc[-1])) for t in stocks)))
         sc = _scores(r, tuple(stocks), tuple(t for t in m.etfs() if t in r.columns and not m.asset(t).synthetique), pe, prof)
     n = N_STOCKS[prof]
     if inv.get("stocks") is None:
@@ -646,7 +644,7 @@ def step_stocks() -> None:
              f"« {strong.lower()} ».")
     exp = st.expander("Détail des notes")
     exp.caption(f"Données : {sources_text(data(), st.session_state.get('demo'))}, cours convertis en {ccy()}, du {a['debut']:%d/%m/%Y} au "
-                f"{a['fin']:%d/%m/%Y} ({a['observations']} séances) ; PER : Yahoo Finance, dernière valeur.")
+                f"{a['fin']:%d/%m/%Y} ({a['observations']} séances) ; PER : dernier cours ÷ bénéfice par action des 12 derniers mois (SEC).")
     w = CRITERIA_WEIGHTS[prof]
     exp.markdown("**Sous-notes par critère** (chacune = moyenne d'une note relative et d'une note absolue)")
     table = pd.DataFrame({"Action": [f"{m.asset(t).nom} ({t})" for t in sc.index]})
@@ -672,7 +670,7 @@ def step_stocks() -> None:
                 "sous-notes disponibles).")
     sel = st.multiselect("Actions retenues (6 au maximum, 15 % maximum chacune)",
                          list(sc.index), default=[s for s in inv["stocks"] if s in sc.index], max_selections=6,
-                         format_func=lambda t: f"{m.asset(t).nom} ({t}) — {sc.loc[t, 'Note /100']:.0f}/100")
+                         format_func=lambda t: f"{m.asset(t).nom} ({t}) — {sc.loc[t, 'Note /100']:.0f}/100", placeholder="Choisir")
     if sel != inv["stocks"]:
         inv.update(stocks=sel, strategy=None)
     low = [t for t in sel if sc.loc[t, "Note /100"] < 40]
@@ -732,7 +730,7 @@ def step_strategies() -> None:
             reco = key == pr.recommandee
             option = key in pr.options and not pr.recommandee
             tag = (' <span class="qi-tag">Domine</span>' if reco else
-                   ' <span class="qi-tag" style="background:rgba(169,163,194,.16);color:#A9A3C2">Option</span>'
+                   ' <span class="qi-tag" style="background:rgba(159,184,172,.16);color:#9FB8AC">Option</span>'
                    if option else "")
             html(f'<div class="qi-icard {"reco" if reco else ""}"><div class="qi-icard-t">{strat_name(key)}{tag}</div>'
                  f'<small>{METHODS[key]}</small></div>')
@@ -807,15 +805,15 @@ def results_numbers():
 def fan(pj, color: str, name: str, animate: bool) -> go.Figure:
     mo = pj.mensuel.iloc[: 12 * inv["horizon"]]
     x, c = mo.index / 12, ccy()
-    rgba = {COLORS["violet2"]: "rgba(181,124,255,.20)", COLORS["cyan"]: "rgba(236,217,255,.16)"}.get(color, "rgba(181,124,255,.2)")
+    rgba = {COLORS["violet2"]: "rgba(227,193,122,.20)", COLORS["cyan"]: "rgba(99,217,164,.16)"}.get(color, "rgba(227,193,122,.2)")
 
     def traces(k: int) -> list:
         sub, xs = mo.iloc[:k], x[:k]
         return [go.Scatter(x=xs, y=sub["P90"], line=dict(width=0), showlegend=False, hoverinfo="skip"),
                 go.Scatter(x=xs, y=sub["P10"], fill="tonexty", fillcolor=rgba, line=dict(width=0),
                            name="8 cas sur 10"),
-                go.Scatter(x=xs, y=sub["P50"], name="Scénario médian", line=dict(color=color, width=2.5)),
-                go.Scatter(x=xs, y=sub["Versé"], name="Versé", line=dict(color=COLORS["muted"], dash="dot")),
+                go.Scatter(x=xs, y=sub["P50"], name="Si ça se passe normalement", line=dict(color=color, width=2.5)),
+                go.Scatter(x=xs, y=sub["Versé"], name="Capital investi", line=dict(color=COLORS["muted"], dash="dot")),
                 go.Scatter(x=xs, y=sub["Frais"], name="Frais cumulés", line=dict(color=COLORS["amber"], width=1.5))]
 
     years = list(range(1, inv["horizon"] + 1))
@@ -835,13 +833,13 @@ def summary_table(pj) -> pd.DataFrame:
     c, sm = ccy(), pj.resume
     return pd.DataFrame({
         "Horizon": [f"{h} ans" for h in sm.index],
-        "Total versé": sm["Total versé"].map(lambda v: money(v, c)).values,
+        "Capital investi": sm["Total versé"].map(lambda v: money(v, c)).values,
         "Frais payés (médian)": sm["Frais payés (médian)"].map(lambda v: money(v, c)).values,
-        "Scénario défavorable (1 sur 10 fait pire)": sm["Pessimiste (10 %)"].map(lambda v: money(v, c)).values,
-        "Scénario médian": sm["Médian"].map(lambda v: money(v, c)).values,
-        "Scénario favorable (1 sur 10 fait mieux)": sm["Optimiste (90 %)"].map(lambda v: money(v, c)).values,
-        "Médian en pouvoir d'achat d'aujourd'hui": sm["Médian en pouvoir d'achat actuel"].map(lambda v: money(v, c)).values,
-        "Risque de finir sous le versé": sm["Probabilité de finir sous le total versé"].map(lambda v: pct(v, 0)).values,
+        "Si ça se passe mal (1 sur 10 fait pire)": sm["Pessimiste (10 %)"].map(lambda v: money(v, c)).values,
+        "Si ça se passe normalement (médian)": sm["Médian"].map(lambda v: money(v, c)).values,
+        "Si ça se passe bien (1 sur 10 fait mieux)": sm["Optimiste (90 %)"].map(lambda v: money(v, c)).values,
+        "Après inflation": sm["Médian en pouvoir d'achat actuel"].map(lambda v: money(v, c)).values,
+        "Risque de finir en perte": sm["Probabilité de finir sous le total versé"].map(lambda v: pct(v, 0)).values,
     })
 
 
@@ -904,7 +902,7 @@ def show_fee_impact(res: dict) -> None:
     rn, rg = res["pj"].resume.loc[h], res["gross"].resume.loc[h]
     fi = fee_impact(rg["Médian"], rn["Médian"], rn["Total versé"])
     with st.container(border=True):
-        st.markdown("##### Avant / après les frais (scénario médian)")
+        st.markdown("##### Ce que les frais enlèvent à votre rendement")
         a, b, d = st.columns(3)
         a.metric("Sans frais", money(fi["sans_frais"], c))
         b.metric("Avec frais", money(fi["avec_frais"], c))
@@ -932,20 +930,22 @@ def step_results() -> None:
     with st.container(border=True):
         st.markdown("#### Résumé de décision")
         k1, k2, k3, k4 = st.columns(4)
-        k1.metric("Montant investi", money(rn["Total versé"], c),
+        k1.metric("Capital investi", money(rn["Total versé"], c),
                   help=f"{money(inv['initial'], c)} au départ + {money(inv['monthly'], c)} par mois pendant {h} ans")
-        k2.metric("Stratégie proposée", strat_name(s.cle))
+        k2.metric("Rendement (ROI)", pct(rn["Médian"] / rn["Total versé"] - 1, 0, True),
+                  help=f"Gain divisé par le capital investi, en {h} ans, si ça se passe normalement (scénario médian).")
         k3.metric("Niveau de risque", risk_level(s.volatilite),
                   help=f"Variations estimées : {pct(s.volatilite)} par an ; pire baisse passée : {pct(rk['drawdown'])}")
         k4.metric("Frais estimés", money(rn["Frais payés (médian)"], c),
                   help="Achat, change et frais annuels sur toute la durée (scénario médian).")
-        limits = ["scénarios, pas des promesses"]
+        limits = [f"stratégie {strat_name(s.cle)}", "scénarios, pas des promesses"]
         if len(sim):
             limits.append(f"{len(sim)} placement(s) simulé(s)")
         if res["foreign"] > 0:
             limits.append(f"{pct(res['foreign'], 0)} en devise étrangère")
         limits.append("impôts non simulés")
-        st.caption("Limites : " + " · ".join(limits))
+        st.caption("À savoir : " + " · ".join(limits))
+    html(outcomes(rn["Total versé"], rn["Pessimiste (10 %)"], rn["Médian"], rn["Optimiste (90 %)"], c))
     takeaway(results_takeaway(rn["Total versé"], rn["Médian"], rn["Pessimiste (10 %)"],
                               rn["Probabilité de finir sous le total versé"], h, c))
     show_concentration(w)
@@ -960,13 +960,13 @@ def step_results() -> None:
             show_purchase_plan(alloc, c2)
     with st.expander("Détail des frais"):
         k1, k2, k3, k4 = st.columns(4)
-        k1.metric(f"Total versé en {h} ans", money(rn["Total versé"], c))
-        k2.metric("Frais payés (médian)", money(rn["Frais payés (médian)"], c),
+        k1.metric(f"Capital investi en {h} ans", money(rn["Total versé"], c))
+        k2.metric("Frais payés", money(rn["Frais payés (médian)"], c),
                   help=f"Entrée : {pct(f['achat'], 2)} d'achat + {pct(f['change'], 2)} de change sur "
                        f"{pct(res['foreign'], 0)} en devise étrangère = {pct(res['entry'], 2)} de chaque versement ; "
                        f"puis {pct(f['annuels'], 2)} par an.")
-        k3.metric("Scénario médian", money(rn["Médian"], c), signed(money(rn["Médian"] - rn["Total versé"], c)))
-        k4.metric("En pouvoir d'achat d'aujourd'hui", money(rn["Médian en pouvoir d'achat actuel"], c),
+        k3.metric("Si ça se passe normalement", money(rn["Médian"], c), signed(money(rn["Médian"] - rn["Total versé"], c)))
+        k4.metric("Après inflation", money(rn["Médian en pouvoir d'achat actuel"], c),
                   help=f"Inflation supposée : {pct(m.inflation)} par an.")
         st.caption(f"Frais d'achat : {money(f['achat'] * rn['Total versé'], c)} · Frais de change : "
                    f"{money(f['change'] * res['foreign'] * rn['Total versé'], c)} · Frais annuels (médian) : "
@@ -1212,7 +1212,7 @@ def step_decision() -> None:
             note = st.select_slider("Le parcours était-il facile à comprendre ?", options=[1, 2, 3, 4, 5], value=4,
                                     format_func=lambda n: {1: "1 · Très difficile", 2: "2", 3: "3", 4: "4",
                                                            5: "5 · Très facile"}[n])
-            hard = st.multiselect("Quels écrans étaient difficiles à comprendre ?", LABELS)
+            hard = st.multiselect("Quels écrans étaient difficiles à comprendre ?", LABELS, placeholder="Choisir")
             comment = st.text_area("Une remarque ? (facultatif)", max_chars=1000)
             if st.form_submit_button("Envoyer mon avis"):
                 save_feedback(note, hard, comment)
@@ -1224,7 +1224,11 @@ def step_decision() -> None:
 # --------------------------------------------------------------------------- #
 # Affichage
 # --------------------------------------------------------------------------- #
-page_header("Analyse détaillée", "Les mêmes calculs que « Mon plan », avec tous les réglages.")
+page_header("Mon plan, avec tous les réglages", "Les mêmes calculs que « Mon plan », étape par étape.")
+if not inv["step"]:
+    expert_intro("Page d'expert", "Vous choisissez vous-même les actions, la stratégie et les frais, et vous voyez l'effet sur votre "
+                 "rendement et votre risque. Pour un résultat simple en 4 questions, « Mon plan » suffit.",
+                 ("Rendement", "Volatilité", "Pire baisse", "Ratio de Sharpe", "Médian"))
 demo_banner()
 if st.session_state.pop("resumed", None):
     st.toast("Parcours repris là où vous l'aviez laissé.", icon=":material/save:")

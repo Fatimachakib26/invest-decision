@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 
-NAMES = ("DATABASE_URL", "TIINGO_API_KEY", "TWELVE_DATA_API_KEY",
+NAMES = ("DATABASE_URL", "TIINGO_API_KEY", "TWELVE_DATA_API_KEY", "SEC_CONTACT",
          "QI_SMTP_HOST", "QI_SMTP_PORT", "QI_SMTP_USER", "QI_SMTP_PASSWORD", "QI_SMTP_FROM")
 
 

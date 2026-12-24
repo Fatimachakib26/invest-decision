@@ -29,6 +29,7 @@ class SimParams:
     class_weights: dict | None = None
     accepted_loss: float | None = None
     mu: float | None = None             # rendement annuel hypothétique (None = déduit des classes)
+    sigma: float | None = None          # volatilité annuelle (None = celle de l'historique)
     inflation: float = 0.02
     fee_entry: float = 0.0
     fee_annual: float = 0.0
@@ -65,7 +66,7 @@ def assumed_return(class_weights: dict[str, float]) -> float:
 def run(p: SimParams, hist: pd.Series) -> dict:
     mu = p.mu if p.mu is not None else assumed_return(p.class_weights or {})
     mu_net = mu + p.foreign_share * p.fx_drift
-    sigma = float(hist.std(ddof=1) * np.sqrt(PPY))
+    sigma = p.sigma if p.sigma is not None else float(hist.std(ddof=1) * np.sqrt(PPY))
     hs = tuple(sorted({5, 10, 20, p.years}))
     args = dict(initial=p.initial, monthly=p.monthly, years=p.years, fee_buy=p.fee_entry, fee_annual=p.fee_annual,
                 inflation=p.inflation, n_paths=p.n_paths, horizons=hs, withdraw=p.withdraw,

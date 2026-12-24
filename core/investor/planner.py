@@ -40,6 +40,21 @@ SITUATION = [("income", "Revenus mensuels nets du foyer"), ("expenses", "Dépens
              ("goal", "Objectif à atteindre (montant)")]
 
 
+MIN_LINE = 0.02           # une ligne plus petite ne change rien au plan et coûte un ordre de plus
+
+
+def group_small(w: pd.Series, class_of: dict, caps: dict, funds: set) -> pd.Series:
+    """Regroupe chaque fonds de moins de 2 % avec le plus gros fonds de la même classe, sans dépasser son plafond.
+    La part de chaque classe ne change pas. Les actions choisies par l'utilisateur ne sont jamais regroupées."""
+    w = w.copy()
+    for t in w[w < MIN_LINE].sort_values().index:
+        same = [x for x in w.index if x != t and x in funds and class_of[x] == class_of[t] and w[x] + w[t] <= caps[x] + 1e-9]
+        if t in funds and same:
+            w[max(same, key=w.get)] += w[t]
+            w = w.drop(t)
+    return w
+
+
 class Planner:
     def __init__(self, inv: dict, demo: bool = False, user_name: str = "Invité"):
         self.inv, self.demo, self.user_name = inv, demo, user_name
@@ -86,7 +101,8 @@ class Planner:
         f = self.fees()
         m = self.market
         w = s.poids[s.poids > 1e-4]
-        w = w / w.sum()
+        w = group_small(w / w.sum(), {a.ticker: a.classe for a in m.assets}, {a.ticker: a.plafond for a in m.assets},
+                        set(m.etfs()))
         prices = d["prix"].iloc[-1]
         amount = self.inv["initial"]
         foreign = float(sum(w[t] for t in w.index if m.asset(t).devise != self.ccy))

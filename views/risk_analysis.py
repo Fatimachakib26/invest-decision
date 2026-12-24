@@ -144,7 +144,7 @@ with tabs[3]:
 
     library = get_library(params, bundle)
     names = st.multiselect("Portefeuilles", list(library), default=[n for n in st.session_state.get("sel_portfolios", [])
-                           if n in library][:4] or list(library)[:3], key="sc_ports")
+                           if n in library][:4] or list(library)[:3], key="sc_ports", placeholder="Choisir")
     full = simple_returns(bundle.clean.prices)
     b_full = full[bundle.benchmark] if bundle.benchmark else None
     series = {n: lib_.entry_returns(library[n], full[bundle.assets], b_full) for n in names}
@@ -191,8 +191,8 @@ with tabs[3]:
         fig.add_trace(go.Scatter(x=cone.index, y=cone["P95"], line=dict(width=0), showlegend=False, hoverinfo="skip"))
         fig.add_trace(go.Scatter(x=cone.index, y=cone["P5"], fill="tonexty", fillcolor="rgba(181,124,255,0.2)",
                                  line=dict(width=0), name="Entre 5 % et 95 %"))
-        fig.add_trace(go.Scatter(x=cone.index, y=cone["P50"], line=dict(color="#B57CFF", width=2.5), name="Médiane"))
-        fig.add_hline(y=100, line=dict(color="#9B98AA", dash="dot"))
+        fig.add_trace(go.Scatter(x=cone.index, y=cone["P50"], line=dict(color="#E3C17A", width=2.5), name="Médiane"))
+        fig.add_hline(y=100, line=dict(color="#A3B8AD", dash="dot"))
         fig.update_layout(xaxis_title="Séances", yaxis_title="Valeur de 100 investis", hovermode="x unified")
         st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG)
         explain("Chaque trajectoire tire 252 rendements quotidiens d'une loi normale de moyenne μ/252 et d'écart-type "

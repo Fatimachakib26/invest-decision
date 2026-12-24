@@ -140,28 +140,33 @@ def annual_cov(returns: pd.DataFrame, method: str = COV_METHOD) -> pd.DataFrame:
 
 def optimize(mu: pd.Series, cov: pd.DataFrame, rf: float, objective: str, class_of: dict[str, str], bounds: dict,
              caps: dict[str, float], vol_max: float | None = None) -> tuple[pd.Series, bool]:
-    """SLSQP : Σw = 1, 0 ≤ wᵢ ≤ plafondᵢ, minimum ≤ Σ(classe) ≤ maximum, σ ≤ vol_max (si possible).
+    """SLSQP (dérivées exactes) : Σw = 1, 0 ≤ wᵢ ≤ plafondᵢ, minimum ≤ Σ(classe) ≤ maximum, σ ≤ vol_max (si possible).
     Renvoie (poids, contrainte de volatilité respectée)."""
     assets = list(mu.index)
     m, S = mu.to_numpy(), cov.loc[assets, assets].to_numpy()
-    cons = [{"type": "eq", "fun": lambda w: w.sum() - 1}]
+    cons = [{"type": "eq", "fun": lambda w: w.sum() - 1, "jac": lambda w: np.ones(len(w))}]
     for c in sorted({class_of[a] for a in assets}):
         idx = [i for i, a in enumerate(assets) if class_of[a] == c]
         lo, hi = bounds[c]
-        cons += [{"type": "ineq", "fun": lambda w, i=idx, v=lo: w[i].sum() - v},
-                 {"type": "ineq", "fun": lambda w, i=idx, v=hi: v - w[i].sum()}]
+        inside = np.zeros(len(assets))
+        inside[idx] = 1.0
+        cons += [{"type": "ineq", "fun": lambda w, i=idx, v=lo: w[i].sum() - v, "jac": lambda w, g=inside: g},
+                 {"type": "ineq", "fun": lambda w, i=idx, v=hi: v - w[i].sum(), "jac": lambda w, g=inside: -g}]
     if objective == "min_variance":
         fun = lambda w: w @ S @ w
+        jac = lambda w: 2 * (S @ w)
     else:
         fun = lambda w: -(w @ m - rf) / np.sqrt(w @ S @ w)
+        jac = lambda w: -m / np.sqrt(w @ S @ w) + (w @ m - rf) * (S @ w) / (w @ S @ w) ** 1.5
     problems = check_feasibility(assets, class_of, bounds, caps)
     if problems:
         raise InfeasibleConstraints(" ".join(problems))
     x0 = simple_weights(assets, class_of, bounds, caps).to_numpy()
     bnds = [(0.0, caps[a]) for a in assets]
-    tries = [cons + [{"type": "ineq", "fun": lambda w: vol_max**2 - w @ S @ w}]] if vol_max else []
+    tries = [cons + [{"type": "ineq", "fun": lambda w: vol_max**2 - w @ S @ w,
+                      "jac": lambda w: -2 * (S @ w)}]] if vol_max else []
     for c in [*tries, cons]:
-        res = minimize(fun, x0, method="SLSQP", bounds=bnds, constraints=c, options={"ftol": 1e-12, "maxiter": 1000})
+        res = minimize(fun, x0, jac=jac, method="SLSQP", bounds=bnds, constraints=c, options={"ftol": 1e-12, "maxiter": 1000})
         w = np.clip(res.x, 0, None)
         # Vérification stricte, sans renormalisation silencieuse : Σw = 1, plafonds, bornes par classe
         if (res.success and abs(w.sum() - 1) < 1e-6 and all(k["fun"](w) > -1e-6 for k in c)
